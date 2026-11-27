@@ -105,7 +105,33 @@ GET /log?fetch=true                          → 联机核心日志（纯文本�
 6. 也可「从本地安装包安装」：先校验文件名必须等于官方包名（`terracotta-<版本>-<平台>-pkg.tar.gz`），
    再走同一套解包校验；若此时正在下载，则撤销「安装完成后自动启动」的许可（install fence）。
 
-## 6. 进程与轮询
+## 6. 实例独占（同一时刻只允许一个实例使用）
+
+联机核心是**应用级单例**，同时只能承载一个房间，因此「谁在用」也必须是唯一的：
+
+| 时机 | 占用变化 |
+| --- | --- |
+| 实例 A 点「我想当房主」（发起扫描） | A 成为占用者（记录 `instanceId` + 实例名） |
+| 实例 A 点「我想当房客」（发起加入） | 同上 |
+| 实例 B 打开联机页 | 只显示「联机功能正被其他实例使用」卡片 + `强制接管`，房主/房客入口、邀请码、玩家列表都不显示 |
+| 实例 B 直接调 API（绕过界面） | `startHostScanning` / `joinRoom` 返回 `busyOtherInstance`，不发任何请求 |
+| 实例 A 加入房间失败（邀请码错误） | 立刻归还占用（没有真的进房间） |
+| 实例 A 点「退出」（`backToWaiting`） | 归还占用 |
+| 联机核心致命错误 / 未安装 / 启动中 / 重置核心 / 应用退出 | 归还占用 |
+| 实例 B 点「强制接管」 | 结束 A 的房间（`/state/ide`）→ 归还占用 → B 恢复可用 |
+
+设计要点：
+
+- **占用跟随实例，不跟随状态**：轮询拿到 `waiting` 快照**不会**自动释放占用。
+  否则房主刚点「开房」时，守护线程可能先拿到旧的 `waiting` 快照，把刚登记的
+  占用抖掉（500ms 轮询窗口内就会发生）。真正归还只发生在「用户主动退出房间」
+  「核心不可用」「重置/退出」「被强制接管」这几种情况。
+- 占用只存在内存里（随应用进程结束而消失）——联机核心进程本身也不跨进程存活，
+  重启应用后没有任何房间，自然也不需要"记住"占用者。
+- 「强制接管」实现为「结束房间 + 归还占用」而不是「把占用直接改判给 B」：结束后
+  谁都能重新发起，避免在空闲态留下一个僵尸占用。
+
+## 7. 进程与轮询
 
 - **应用级单例**：`TerracottaManager.instance`，整个应用只有一个联机核心进程；
   切换实例的「联机」Tab 不会重启它（房间是全局的，一个进程同时只能开/进一个房间）。
@@ -116,7 +142,7 @@ GET /log?fetch=true                          → 联机核心日志（纯文本�
 - **退出钩子**：`main.dart` 注册 `AppLifecycleListener(onExitRequested: …)`，
   关窗时 `shutdown()` 杀掉子进程，避免孤儿进程继续占用端口。
 
-## 7. 排错
+## 8. 排错
 
 | 现象 | 处置 |
 | --- | --- |
@@ -129,13 +155,13 @@ GET /log?fetch=true                          → 联机核心日志（纯文本�
 导出的日志 ZIP 含两份文件：`terracotta.log`（联机核心自身日志）与
 `irix-terracotta.log`（本应用捕获的进程 stdout/stderr，最多保留最近 400 行）。
 
-## 8. 测试
+## 9. 测试
 
 ```bash
 flutter test test/terracotta_state_test.dart        # /state 协议解析、fork 语义
 flutter test test/terracotta_bundle_test.dart       # 安装器：摘要校验 / 缺文件 / 篡改 / 旧版本清理
-flutter test test/terracotta_manager_test.dart      # 状态机：初始化、开房、加入、乱序、恢复、退出
-flutter test test/instance_multiplayer_tab_test.dart # 界面：状态映射、邀请码输入、玩家列表
+flutter test test/terracotta_manager_test.dart      # 状态机：初始化、开房、加入、乱序、恢复、退出、实例独占
+flutter test test/instance_multiplayer_tab_test.dart # 界面：状态映射、邀请码输入、玩家列表、被占用提示
 ```
 
 所有测试都用 `test/support/terracotta_fakes.dart` 里的假 API / 假启动器 /

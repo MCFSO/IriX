@@ -3290,5 +3290,18 @@
     "placeholders": { "port": { "type": "int" } }
   },
   "multiplayer_notice": "Terracotta is third-party free software; please report issues through its project channels.",
-  "@multiplayer_notice": { "description": "Multiplayer notice" }
+  "@multiplayer_notice": { "description": "Multiplayer notice" },
+  "multiplayer_busyTitle": "Multiplayer is in use by another instance",
+  "@multiplayer_busyTitle": { "description": "Title when another instance owns multiplayer" },
+  "multiplayer_busyDesc": "The current room belongs to instance \"{name}\". The multiplayer core can host only one room at a time, so only one instance can use multiplayer at once.",
+  "@multiplayer_busyDesc": {
+    "description": "Description when another instance owns multiplayer",
+    "placeholders": { "name": { "type": "String" } }
+  },
+  "multiplayer_busyTakeOver": "Force take over",
+  "@multiplayer_busyTakeOver": { "description": "Force take-over button" },
+  "multiplayer_busyTakeOverDesc": "Closes that instance's room and returns multiplayer to idle so this instance can host or join",
+  "@multiplayer_busyTakeOverDesc": { "description": "Force take-over description" },
+  "multiplayer_busyToast": "Multiplayer is in use by another instance",
+  "@multiplayer_busyToast": { "description": "Ownership conflict message" }
 }

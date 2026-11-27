@@ -204,6 +204,16 @@ log export) that must not be removed.
   "player list refreshed" from "new room".
 - **Polling**: 500 ms while the tab is visible, 15 s otherwise; 5 consecutive
   failures (or the child process exiting) ⇒ `Fatal(terracotta)` with a retry.
+- **Single-instance exclusivity**: the core can host only one room, so only one
+  instance may use the feature at a time. `TerracottaManager.owner` records the
+  claiming `instanceId`/name; `startHostScanning`/`joinRoom` take
+  `instanceId`/`instanceName` and return `busyOtherInstance` for everyone else.
+  Other instances still see the tab, but with a "in use by instance X" card and a
+  forced takeover action (which ends that room and returns ownership to idle).
+  Ownership follows the instance, **not** the state: a polled `waiting` snapshot
+  must not clear it (otherwise the daemon's first poll after "host" drops the
+  claim); it is released only by `backToWaiting()`, `Fatal`/uninitialized/
+  launch states, `resetCore()`, `shutdown()` or a takeover.
 - **Paths**: `AppPaths.terracottaRoot()` = `<data root>/terracotta/<version>/`
   plus `temp/` (handshake files) and `logs/` (exported diagnostic ZIPs).
 - **Lifecycle**: `main.dart` installs an `AppLifecycleListener` that calls

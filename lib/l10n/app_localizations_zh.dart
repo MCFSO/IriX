@@ -5487,4 +5487,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get multiplayer_notice => '陶瓦联机是第三方开源自由软件，使用中遇到的问题请通过项目渠道反馈。';
+
+  @override
+  String get multiplayer_busyTitle => '联机功能正被其他实例使用';
+
+  @override
+  String multiplayer_busyDesc(String name) {
+    return '当前房间属于实例「$name」。联机核心同一时刻只能承载一个房间，因此联机功能同一时刻只归一个实例使用。';
+  }
+
+  @override
+  String get multiplayer_busyTakeOver => '强制接管';
+
+  @override
+  String get multiplayer_busyTakeOverDesc => '结束该实例的房间，把联机功能退回空闲，再由本实例创建或加入房间';
+
+  @override
+  String get multiplayer_busyToast => '联机功能正被其他实例使用';
 }

@@ -175,6 +175,47 @@ void main() {
     await teardownTab(tester);
   });
 
+  testWidgets('联机功能被其它实例占用时只保留「强制接管」', (tester) async {
+    manager.debugForceState(
+      const TerracottaHostOk(
+        port: 25566,
+        index: 5,
+        room: '135792468',
+        profiles: [
+          TerracottaProfile(
+            machineId: 'a',
+            name: 'Alice',
+            vendor: 'HMCL',
+            kind: TerracottaPlayerKind.host,
+          ),
+        ],
+        profileIndex: 1,
+      ),
+      port: 25566,
+    );
+    manager.debugSetOwner(
+      const TerracottaOwner(instanceId: 'inst-other', instanceName: '创造服'),
+    );
+    await pumpTab(tester);
+
+    expect(find.text('联机功能正被其他实例使用'), findsOneWidget);
+    expect(find.textContaining('创造服'), findsWidgets);
+    expect(find.text('强制接管'), findsOneWidget);
+    // 别人房间的邀请码、玩家列表与房主/房客入口都不应出现在本实例页面上。
+    expect(find.text('135792468'), findsNothing);
+    expect(find.text('Alice'), findsNothing);
+    expect(find.text('我想当房主'), findsNothing);
+    expect(find.text('我想当房客'), findsNothing);
+
+    // 接管：结束对方房间并把占用释放，本实例恢复可用。
+    await tester.tap(find.text('强制接管'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(manager.owner, isNull);
+    expect(find.text('我想当房主'), findsOneWidget);
+    await teardownTab(tester);
+  });
+
   testWidgets('平台不支持时只提示，不给「重试」', (tester) async {
     manager.debugForceState(const TerracottaFatal(TerracottaFatalType.os));
     await pumpTab(tester);

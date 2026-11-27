@@ -95,7 +95,7 @@ void main() {
     expect(manager.state, isA<TerracottaWaiting>());
 
     api.nextState = {'state': 'host-scanning', 'index': 2};
-    await manager.startHostScanning();
+    await manager.startHostScanning(instanceId: 'inst-a', instanceName: '生存服');
     expect(api.scanningCalls, 1);
     expect(api.lastScanningPlayer, 'TestInstance');
     expect(api.lastNodes, ['wss://node-a.example']);
@@ -128,12 +128,19 @@ void main() {
     await settle();
 
     api.throwOnGuesting = true;
-    expect(await manager.joinRoom('123'), TerracottaJoinResult.invalidRoom);
+    expect(
+      await manager.joinRoom('123', instanceId: 'inst-a', instanceName: '生存服'),
+      TerracottaJoinResult.invalidRoom,
+    );
     expect(manager.state, isA<TerracottaWaiting>());
 
     api.throwOnGuesting = false;
     expect(
-      await manager.joinRoom(' 246813579 '),
+      await manager.joinRoom(
+        ' 246813579 ',
+        instanceId: 'inst-a',
+        instanceName: '生存服',
+      ),
       TerracottaJoinResult.accepted,
     );
     expect(api.lastGuestingRoom, '246813579');
@@ -245,6 +252,127 @@ void main() {
     expect(names, contains('irix-terracotta.log'));
     final core = archive.files.firstWhere((f) => f.name == 'terracotta.log');
     expect(utf8.decode(core.content), contains('core log line'));
+  });
+
+  test('同一时刻只允许一个实例使用：占用后其它实例被拒，回到空闲即释放', () async {
+    build(
+      states: [
+        {'state': 'waiting', 'index': 1},
+      ],
+    );
+    manager.setActive(true);
+    await manager.ensureInitialized();
+    await settle();
+    expect(manager.owner, isNull);
+    expect(manager.isAvailableFor('inst-a'), isTrue);
+    expect(manager.isAvailableFor('inst-b'), isTrue);
+
+    // A 开房：占用归 A。
+    api.nextState = {'state': 'host-scanning', 'index': 2};
+    expect(
+      await manager.startHostScanning(
+        instanceId: 'inst-a',
+        instanceName: '生存服',
+      ),
+      TerracottaActionOutcome.ok,
+    );
+    expect(manager.owner?.instanceId, 'inst-a');
+    expect(manager.owner?.instanceName, '生存服');
+    expect(manager.isAvailableFor('inst-a'), isTrue);
+    expect(manager.isAvailableFor('inst-b'), isFalse);
+
+    // B 想用房主/房客都被拒，且不会打到控制 API 上。
+    final scanningBefore = api.scanningCalls;
+    final guestingBefore = api.guestingCalls;
+    expect(
+      await manager.startHostScanning(
+        instanceId: 'inst-b',
+        instanceName: '创造服',
+      ),
+      TerracottaActionOutcome.busyOtherInstance,
+    );
+    expect(
+      await manager.joinRoom('123', instanceId: 'inst-b', instanceName: '创造服'),
+      TerracottaJoinResult.busyOtherInstance,
+    );
+    expect(api.scanningCalls, scanningBefore);
+    expect(api.guestingCalls, guestingBefore);
+    expect(manager.owner?.instanceId, 'inst-a');
+
+    // A 退出房间（回到空闲）→ 占用释放，B 可用了。
+    api.nextState = {'state': 'waiting', 'index': 3};
+    await manager.backToWaiting();
+    expect(manager.owner, isNull);
+    expect(manager.isAvailableFor('inst-b'), isTrue);
+  });
+
+  test('强制接管会结束占用者的房间并释放占用', () async {
+    build(
+      states: [
+        {'state': 'waiting', 'index': 1},
+      ],
+    );
+    manager.setActive(true);
+    await manager.ensureInitialized();
+    await settle();
+    api.nextState = {
+      'state': 'host-ok',
+      'index': 2,
+      'room': '111',
+      'profiles': [],
+    };
+    await manager.startHostScanning(instanceId: 'inst-a', instanceName: '生存服');
+    await settle();
+    expect(manager.owner?.instanceId, 'inst-a');
+    expect(manager.state, isA<TerracottaHostOk>());
+
+    await manager.takeOverBy('inst-b');
+    expect(api.ideCalls, 1);
+    expect(manager.owner, isNull);
+    expect(manager.state, isA<TerracottaWaiting>());
+    expect(
+      await manager.startHostScanning(
+        instanceId: 'inst-b',
+        instanceName: '创造服',
+      ),
+      TerracottaActionOutcome.ok,
+    );
+    expect(manager.owner?.instanceId, 'inst-b');
+  });
+
+  test('加入房间失败（邀请码错误）会立刻归还占用', () async {
+    build(
+      states: [
+        {'state': 'waiting', 'index': 1},
+      ],
+    );
+    manager.setActive(true);
+    await manager.ensureInitialized();
+    await settle();
+
+    api.throwOnGuesting = true;
+    expect(
+      await manager.joinRoom('123', instanceId: 'inst-a', instanceName: '生存服'),
+      TerracottaJoinResult.invalidRoom,
+    );
+    expect(manager.owner, isNull);
+    expect(manager.isAvailableFor('inst-b'), isTrue);
+  });
+
+  test('重置联机核心会清空占用', () async {
+    build(
+      states: [
+        {'state': 'waiting', 'index': 1},
+      ],
+    );
+    manager.setActive(true);
+    await manager.ensureInitialized();
+    await settle();
+    await manager.startHostScanning(instanceId: 'inst-a', instanceName: '生存服');
+    expect(manager.owner, isNotNull);
+
+    await manager.resetCore();
+    expect(manager.owner, isNull);
   });
 
   test('进程退出后判为通讯失败', () async {

@@ -77,8 +77,11 @@ class _InstanceMultiplayerTabState extends State<InstanceMultiplayerTab> {
       return;
     }
     final state = _manager.state;
-    // 房主开房成功后自动复制邀请码（与 HMCL 行为一致，只在首次出现时复制）。
-    if (state is TerracottaHostOk && state.room != _copiedRoom) {
+    final owner = _manager.owner;
+    final isMine = owner == null || owner.instanceId == widget.instanceId;
+    // 房主开房成功后自动复制邀请码（与 HMCL 行为一致，只在首次出现时复制）；
+    // 房间属于别的实例时不复制，免得把别人的邀请码塞进剪贴板。
+    if (isMine && state is TerracottaHostOk && state.room != _copiedRoom) {
       _copiedRoom = state.room;
       unawaited(_copyText(state.room));
     }
@@ -115,19 +118,38 @@ class _InstanceMultiplayerTabState extends State<InstanceMultiplayerTab> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final state = _manager.state;
+    // 联机核心是应用级单例（同时只能有一个房间），因此联机功能同一时刻
+    // 只归一个实例使用：别的实例只看到「占用中」，可强制接管。
+    final owner = _manager.owner;
+    final blockedBy = (owner != null && owner.instanceId != widget.instanceId)
+        ? owner
+        : null;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
         _StatusCard(
-          statusText: _statusText(l, state),
-          progress: _progress(state),
-          detail: _detailText(l, state),
+          statusText: blockedBy == null
+              ? _statusText(l, state)
+              : l.multiplayer_busyTitle,
+          progress: blockedBy == null ? _progress(state) : 1,
+          detail: blockedBy == null
+              ? _detailText(l, state)
+              : l.multiplayer_busyDesc(blockedBy.instanceName),
         ),
         const SizedBox(height: 12),
-        ..._actionsFor(l, state),
-        if (_profilesOf(state).isNotEmpty) ...[
-          const SizedBox(height: 12),
-          _PlayersCard(profiles: _profilesOf(state)),
+        if (blockedBy != null)
+          _ActionTile(
+            icon: Icons.sync_alt,
+            title: l.multiplayer_busyTakeOver,
+            subtitle: l.multiplayer_busyTakeOverDesc,
+            onTap: () => _manager.takeOverBy(widget.instanceId),
+          )
+        else ...[
+          ..._actionsFor(l, state),
+          if (_profilesOf(state).isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _PlayersCard(profiles: _profilesOf(state)),
+          ],
         ],
         const SizedBox(height: 12),
         _AttributionCard(
@@ -383,7 +405,7 @@ class _InstanceMultiplayerTabState extends State<InstanceMultiplayerTab> {
     final appState = context.read<AppState>();
     final running = appState.managerFor(widget.instanceId)?.isRunning ?? false;
     if (running) {
-      await _manager.startHostScanning();
+      await _scanAsHost(l);
       return;
     }
     final decision = await showAppDialog<bool>(
@@ -407,7 +429,19 @@ class _InstanceMultiplayerTabState extends State<InstanceMultiplayerTab> {
     if (decision == true) {
       await appState.startInstance(widget.instanceId);
     }
-    await _manager.startHostScanning();
+    await _scanAsHost(l);
+  }
+
+  /// 发起房主扫描（占用冲突时提示）。
+  Future<void> _scanAsHost(AppLocalizations l) async {
+    final outcome = await _manager.startHostScanning(
+      instanceId: widget.instanceId,
+      instanceName: widget.instanceName,
+    );
+    if (!mounted) return;
+    if (outcome == TerracottaActionOutcome.busyOtherInstance) {
+      _toast(l.multiplayer_busyToast);
+    }
   }
 
   /// 房客：输入邀请码并加入。
@@ -422,13 +456,19 @@ class _InstanceMultiplayerTabState extends State<InstanceMultiplayerTab> {
       _toast(l.multiplayer_guestEmpty);
       return;
     }
-    final result = await _manager.joinRoom(code);
+    final result = await _manager.joinRoom(
+      code,
+      instanceId: widget.instanceId,
+      instanceName: widget.instanceName,
+    );
     if (!mounted) return;
     switch (result) {
       case TerracottaJoinResult.invalidRoom:
         _toast(l.multiplayer_guestInvalid);
       case TerracottaJoinResult.notReady:
         _toast(l.multiplayer_fatalTerracotta);
+      case TerracottaJoinResult.busyOtherInstance:
+        _toast(l.multiplayer_busyToast);
       case TerracottaJoinResult.accepted:
         break;
     }

@@ -37,6 +37,18 @@ enum TerracottaInstallResult {
   failed,
 }
 
+/// 交互动作的结果（含实例占用冲突）。
+enum TerracottaActionOutcome {
+  /// 成功发起。
+  ok,
+
+  /// 联机功能正被另一个实例使用。
+  busyOtherInstance,
+
+  /// 联机核心尚未就绪。
+  notReady,
+}
+
 /// 房客加入房间的结果。
 enum TerracottaJoinResult {
   /// 已发起连接（状态机会继续推进）。
@@ -47,6 +59,22 @@ enum TerracottaJoinResult {
 
   /// 当前没有可用的联机核心端口。
   notReady,
+
+  /// 联机功能正被另一个实例使用。
+  busyOtherInstance,
+}
+
+/// 联机功能的占用者。
+///
+/// 联机核心是应用级单例（同时只能有一个房间），因此「谁在用」也必须唯一：
+/// 房间生命周期内由发起方实例独占，直到该实例主动退出房间（[TerracottaManager.backToWaiting]）、
+/// 联机核心不可用、重置/退出应用，或被别的实例强制接管
+/// （[TerracottaManager.takeOverBy]）。
+class TerracottaOwner {
+  const TerracottaOwner({required this.instanceId, required this.instanceName});
+
+  final String instanceId;
+  final String instanceName;
 }
 
 /// 陶瓦联机管理器。
@@ -100,6 +128,16 @@ class TerracottaManager extends ChangeNotifier {
   /// 最近一次操作失败的原因（界面用 SnackBar 呈现）。
   String? lastActionError;
 
+  /// 当前占用联机功能的实例（null = 空闲，任何实例都可用）。
+  TerracottaOwner? _owner;
+
+  /// 当前占用者。
+  TerracottaOwner? get owner => _owner;
+
+  /// 该实例现在是否可以使用联机功能（无占用，或占用者就是自己）。
+  bool isAvailableFor(String instanceId) =>
+      _owner == null || _owner!.instanceId == instanceId;
+
   /// 当前状态。
   TerracottaState get state => _state;
 
@@ -129,6 +167,7 @@ class TerracottaManager extends ChangeNotifier {
   Future<void> shutdown() async {
     _daemon?.cancel();
     _daemon = null;
+    _owner = null;
     await _killProcess();
   }
 
@@ -140,6 +179,13 @@ class TerracottaManager extends ChangeNotifier {
   void debugForceState(TerracottaState next, {int? port}) {
     _port = port ?? (next.isPortSpecific ? next.port : null);
     _state = next;
+    notifyListeners();
+  }
+
+  /// 测试专用：直接设置占用者（组件测试用来看「被其它实例占用」的界面）。
+  @visibleForTesting
+  void debugSetOwner(TerracottaOwner? owner) {
+    _owner = owner;
     notifyListeners();
   }
 
@@ -280,32 +326,54 @@ class TerracottaManager extends ChangeNotifier {
   }
 
   /// 房主：开始扫描局域网世界。
-  Future<void> startHostScanning() async {
+  ///
+  /// [instanceId]/[instanceName] 用于登记独占占用；已被其他实例占用时返回
+  /// [TerracottaActionOutcome.busyOtherInstance] 且不做任何操作。
+  Future<TerracottaActionOutcome> startHostScanning({
+    required String instanceId,
+    String? instanceName,
+  }) async {
+    if (!isAvailableFor(instanceId)) {
+      return TerracottaActionOutcome.busyOtherInstance;
+    }
     final port = _port;
     if (port == null) {
       lastActionError = '联机核心尚未就绪';
       notifyListeners();
-      return;
+      return TerracottaActionOutcome.notReady;
     }
+    _claim(instanceId, instanceName);
     _setState(TerracottaHostScanning(port: port, index: -1));
     try {
       final nodes = await _api.fetchPublicNodes();
       await _api.setScanning(port, player: playerName, publicNodes: nodes);
       _restartDaemon();
+      return TerracottaActionOutcome.ok;
     } catch (e) {
       DevLog.instance.devWarn('terracotta', '发起房主扫描失败: $e');
       lastActionError = '$e';
       _setState(TerracottaWaiting(port: port, index: -1));
       notifyListeners();
+      return TerracottaActionOutcome.notReady;
     }
   }
 
   /// 房客：用邀请码加入房间。
-  Future<TerracottaJoinResult> joinRoom(String room) async {
+  ///
+  /// 与 [startHostScanning] 一样受「同一时刻只能一个实例使用」约束。
+  Future<TerracottaJoinResult> joinRoom(
+    String room, {
+    required String instanceId,
+    String? instanceName,
+  }) async {
+    if (!isAvailableFor(instanceId)) {
+      return TerracottaJoinResult.busyOtherInstance;
+    }
     final port = _port;
     if (port == null) return TerracottaJoinResult.notReady;
     final code = room.trim();
     if (code.isEmpty) return TerracottaJoinResult.invalidRoom;
+    _claim(instanceId, instanceName);
     try {
       final nodes = await _api.fetchPublicNodes();
       await _api.setGuesting(
@@ -319,11 +387,54 @@ class TerracottaManager extends ChangeNotifier {
       return TerracottaJoinResult.accepted;
     } catch (e) {
       DevLog.instance.devWarn('terracotta', '加入房间失败: $e');
+      // 没有真正进房间：立刻把占用还回去，别让别的实例被无意义地挡住。
+      _release(instanceId);
       return TerracottaJoinResult.invalidRoom;
     }
   }
 
+  /// 强制接管：结束当前占用者的房间，把联机功能退回空闲。
+  ///
+  /// 占用是「跟随房间生命周期」的：结束房间后谁都可以重新用房主/房客。
+  /// 这个入口用于「房间挂在一个已经不用的实例上」的兜底场景。
+  Future<void> takeOverBy(String instanceId) async {
+    if (_owner?.instanceId == instanceId) return;
+    DevLog.instance.devInfo(
+      'terracotta',
+      '实例 $instanceId 强制接管：结束占用者 ${_owner?.instanceId ?? '无'} 的房间',
+    );
+    await backToWaiting();
+    // backToWaiting 在端口已丢失时会提前返回，这里兜底清一次，避免僵尸占用。
+    if (_owner != null) {
+      _owner = null;
+      notifyListeners();
+    }
+  }
+
+  /// 登记占用（内部使用，调用方已确认可用）。
+  void _claim(String instanceId, String? instanceName) {
+    _owner = TerracottaOwner(
+      instanceId: instanceId,
+      instanceName: (instanceName == null || instanceName.trim().isEmpty)
+          ? instanceId
+          : instanceName.trim(),
+    );
+    DevLog.instance.devInfo('terracotta', '联机功能占用者 → $_owner');
+    notifyListeners();
+  }
+
+  /// 仅当占用者是自己时释放。
+  void _release(String instanceId) {
+    if (_owner?.instanceId != instanceId) return;
+    _owner = null;
+    notifyListeners();
+  }
+
   /// 回到空闲态（退出房间 / 停止扫描）。
+  ///
+  /// 这是「用户主动结束房间」，因此同时释放实例占用；轮询到 `waiting`
+  /// 不会自动释放占用（避免房主刚点「开房」时的瞬时快照把占用抖掉，
+  /// 也让占用保持到该实例自己退出或被强制接管为止）。
   Future<void> backToWaiting() async {
     final port = _port;
     if (port == null) return;
@@ -333,6 +444,11 @@ class TerracottaManager extends ChangeNotifier {
       DevLog.instance.devWarn('terracotta', '/state/ide 失败: $e');
     }
     _setState(TerracottaWaiting(port: port, index: -1));
+    // 用户主动退出房间：联机功能归还，别的实例可以马上接手。
+    if (_owner != null) {
+      _owner = null;
+      notifyListeners();
+    }
     _restartDaemon();
   }
 
@@ -349,6 +465,8 @@ class TerracottaManager extends ChangeNotifier {
   Future<void> resetCore() async {
     await _killProcess();
     _port = null;
+    // 重置等于把所有联机状态清空：占用也一并释放，避免留下「僵尸占用」。
+    _owner = null;
     _setState(const TerracottaBootstrap());
     notifyListeners();
     await ensureInitialized(force: true);
@@ -527,7 +645,29 @@ class TerracottaManager extends ChangeNotifier {
   void _setState(TerracottaState next) {
     if (_disposed) return;
     _state = next;
+    // 房间结束（回到空闲 / 未安装 / 致命错误）时释放实例占用：
+    // 只有「房间真的存在」的这段时间才需要独占联机功能。
+    if (_releasesOwnership(next) && _owner != null) {
+      DevLog.instance.devInfo(
+        'terracotta',
+        '联机功能占用者释放（状态变为 ${next.runtimeType}）',
+      );
+      _owner = null;
+    }
     DevLog.instance.devInfo('terracotta', '状态 → ${next.runtimeType}');
     notifyListeners();
   }
+
+  /// 这些状态意味着「联机核心不可用 / 没有房间」，占用应当释放。
+  ///
+  /// 注意 `waiting`（房间已结束）**不**在此列：占用跟随实例，直到该实例
+  /// 主动退出房间（[backToWaiting]）、重置核心或被别的实例强制接管，
+  /// 否则房主刚点开房时的瞬时 `waiting` 快照会把占用抖掉。
+  static bool _releasesOwnership(TerracottaState state) => switch (state) {
+    TerracottaBootstrap() ||
+    TerracottaLaunching() ||
+    TerracottaUninitialized() ||
+    TerracottaFatal() => true,
+    _ => false,
+  };
 }

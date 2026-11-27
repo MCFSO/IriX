@@ -5708,4 +5708,24 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get multiplayer_notice =>
       'Terracotta is third-party free software; please report issues through its project channels.';
+
+  @override
+  String get multiplayer_busyTitle =>
+      'Multiplayer is in use by another instance';
+
+  @override
+  String multiplayer_busyDesc(String name) {
+    return 'The current room belongs to instance \"$name\". The multiplayer core can host only one room at a time, so only one instance can use multiplayer at once.';
+  }
+
+  @override
+  String get multiplayer_busyTakeOver => 'Force take over';
+
+  @override
+  String get multiplayer_busyTakeOverDesc =>
+      'Closes that instance\'s room and returns multiplayer to idle so this instance can host or join';
+
+  @override
+  String get multiplayer_busyToast =>
+      'Multiplayer is in use by another instance';
 }
