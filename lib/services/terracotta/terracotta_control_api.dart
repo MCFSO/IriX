@@ -2,11 +2,14 @@
 //
 // 联机核心在 `http://127.0.0.1:<port>` 暴露一组极简 HTTP 接口（全部 GET）：
 //   GET /state                          当前状态快照（带自增 index）
-//   GET /state/ide                      回到空闲态（等待房主/房客选择）
+//   GET /state/ide                      回到空闲态
 //   GET /state/scanning?player=&public_nodes=...   房主：扫描局域网世界
-//   GET /state/guesting?room=&player=&public_nodes=...  房客：加入房间
 //   GET /log?fetch=true                 导出联机核心日志（纯文本）
 // 公共节点列表来自 `https://terracotta.glavo.site/nodes`。
+//
+// 说明：联机核心还有 `GET /state/guesting?room=...`（房客加入房间），
+// 但本应用是服务器管理器、**不带 Minecraft 客户端**，房客模式用不上，
+// 因此这里不提供该接口（也就不会出现 guest-* 状态。
 //
 // 与 HMCL 一致：所有请求都走项目统一的 Rust HTTP（`HttpFfiService`），
 // Dart 侧不引入 `package:http`。
@@ -28,14 +31,6 @@ abstract class TerracottaControlApi {
   /// `/state/scanning`：房主开始扫描局域网世界。
   Future<void> setScanning(
     int port, {
-    required String player,
-    required List<String> publicNodes,
-  });
-
-  /// `/state/guesting`：房客加入指定房间。
-  Future<void> setGuesting(
-    int port, {
-    required String room,
     required String player,
     required List<String> publicNodes,
   });
@@ -92,22 +87,6 @@ class HttpTerracottaControlApi implements TerracottaControlApi {
         'public_nodes=${Uri.encodeQueryComponent(node)}',
     ].join('&');
     await _getNoContent('${_base(port)}/state/scanning?$query');
-  }
-
-  @override
-  Future<void> setGuesting(
-    int port, {
-    required String room,
-    required String player,
-    required List<String> publicNodes,
-  }) async {
-    final query = <String>[
-      'room=${Uri.encodeQueryComponent(room)}',
-      'player=${Uri.encodeQueryComponent(player)}',
-      for (final node in publicNodes)
-        'public_nodes=${Uri.encodeQueryComponent(node)}',
-    ].join('&');
-    await _getNoContent('${_base(port)}/state/guesting?$query');
   }
 
   @override

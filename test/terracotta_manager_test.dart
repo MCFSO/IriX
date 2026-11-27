@@ -1,7 +1,7 @@
 // 陶瓦联机管理器状态机测试。
 //
 // 用假的控制 API 与假的启动器把 `TerracottaManager` 的完整流程跑一遍：
-// 初始化 → 启动核心 → 轮询 /state → 房主扫描 → 房客加入 → 回退 → 通讯失败恢复。
+// 初始化 → 启动核心 → 轮询 /state → 房主扫描 → 开房 → 回退 → 通讯失败恢复。
 // 这样不用真的下载 8MiB 联机核心、也不用真的起子进程，保持 CI 离线可跑。
 
 import 'dart:convert';
@@ -115,37 +115,6 @@ void main() {
     expect(state, isA<TerracottaHostOk>());
     expect((state as TerracottaHostOk).room, '246813579');
     expect(state.profiles.single.name, 'Alice');
-  });
-
-  test('房客：邀请码被拒绝时返回 invalidRoom，成功时进入连接中', () async {
-    build(
-      states: [
-        {'state': 'waiting', 'index': 1},
-      ],
-    );
-    manager.setActive(true);
-    await manager.ensureInitialized();
-    await settle();
-
-    api.throwOnGuesting = true;
-    expect(
-      await manager.joinRoom('123', instanceId: 'inst-a', instanceName: '生存服'),
-      TerracottaJoinResult.invalidRoom,
-    );
-    expect(manager.state, isA<TerracottaWaiting>());
-
-    api.throwOnGuesting = false;
-    expect(
-      await manager.joinRoom(
-        ' 246813579 ',
-        instanceId: 'inst-a',
-        instanceName: '生存服',
-      ),
-      TerracottaJoinResult.accepted,
-    );
-    expect(api.lastGuestingRoom, '246813579');
-    expect(api.lastGuestingPlayer, 'TestInstance');
-    expect(manager.state, isA<TerracottaGuestConnecting>());
   });
 
   test('回到空闲态会调用 /state/ide', () async {
@@ -281,9 +250,8 @@ void main() {
     expect(manager.isAvailableFor('inst-a'), isTrue);
     expect(manager.isAvailableFor('inst-b'), isFalse);
 
-    // B 想用房主/房客都被拒，且不会打到控制 API 上。
+    // B 想开房被拒，且不会打到控制 API 上。
     final scanningBefore = api.scanningCalls;
-    final guestingBefore = api.guestingCalls;
     expect(
       await manager.startHostScanning(
         instanceId: 'inst-b',
@@ -291,12 +259,7 @@ void main() {
       ),
       TerracottaActionOutcome.busyOtherInstance,
     );
-    expect(
-      await manager.joinRoom('123', instanceId: 'inst-b', instanceName: '创造服'),
-      TerracottaJoinResult.busyOtherInstance,
-    );
     expect(api.scanningCalls, scanningBefore);
-    expect(api.guestingCalls, guestingBefore);
     expect(manager.owner?.instanceId, 'inst-a');
 
     // A 退出房间（回到空闲）→ 占用释放，B 可用了。
@@ -338,25 +301,6 @@ void main() {
       TerracottaActionOutcome.ok,
     );
     expect(manager.owner?.instanceId, 'inst-b');
-  });
-
-  test('加入房间失败（邀请码错误）会立刻归还占用', () async {
-    build(
-      states: [
-        {'state': 'waiting', 'index': 1},
-      ],
-    );
-    manager.setActive(true);
-    await manager.ensureInitialized();
-    await settle();
-
-    api.throwOnGuesting = true;
-    expect(
-      await manager.joinRoom('123', instanceId: 'inst-a', instanceName: '生存服'),
-      TerracottaJoinResult.invalidRoom,
-    );
-    expect(manager.owner, isNull);
-    expect(manager.isAvailableFor('inst-b'), isTrue);
   });
 
   test('重置联机核心会清空占用', () async {

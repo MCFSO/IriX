@@ -82,7 +82,7 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('空闲态展示房主/房客入口与署名牌', (tester) async {
+  testWidgets('空闲态展示房主入口、房客说明与署名牌', (tester) async {
     manager.debugForceState(
       TerracottaWaiting(port: 25566, index: 1),
       port: 25566,
@@ -91,52 +91,12 @@ void main() {
 
     expect(find.text('联机核心已就绪'), findsOneWidget);
     expect(find.text('我想当房主'), findsOneWidget);
-    expect(find.text('我想当房客'), findsOneWidget);
+    // 本应用没有客户端：不再提供「房客」入口，只提示去别的启动器加房。
+    expect(find.text('我想当房客'), findsNothing);
+    expect(find.textContaining('没有内置 Minecraft 客户端'), findsOneWidget);
     expect(find.text('关于多人联机'), findsOneWidget);
     // 玩家名默认取实例名（会出现在联机核心的玩家列表里）。
     expect(manager.playerName, '生存服');
-    await teardownTab(tester);
-  });
-
-  testWidgets('房客流程：输入邀请码后进入「正在加入房间」', (tester) async {
-    manager.debugForceState(
-      TerracottaWaiting(port: 25566, index: 1),
-      port: 25566,
-    );
-    await pumpTab(tester);
-
-    await tester.tap(find.text('我想当房客'));
-    await tester.pumpAndSettle();
-    expect(find.text('请输入房主提供的邀请码'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextField), '246813579');
-    await tester.tap(find.widgetWithText(FilledButton, '我想当房客'));
-    // 「正在加入房间」是 indeterminate 进度条，pumpAndSettle 永远不会收敛，
-    // 这里只推进固定帧数等弹窗关闭与状态刷新。
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump(const Duration(milliseconds: 300));
-
-    expect(api.lastGuestingRoom, '246813579');
-    expect(manager.state, isA<TerracottaGuestConnecting>());
-    expect(find.text('正在加入房间'), findsOneWidget);
-    await teardownTab(tester);
-  });
-
-  testWidgets('邀请码为空时不发起请求', (tester) async {
-    manager.debugForceState(
-      TerracottaWaiting(port: 25566, index: 1),
-      port: 25566,
-    );
-    await pumpTab(tester);
-
-    await tester.tap(find.text('我想当房客'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '我想当房客'));
-    await tester.pumpAndSettle();
-
-    expect(api.guestingCalls, 0);
-    expect(manager.state, isA<TerracottaWaiting>());
     await teardownTab(tester);
   });
 

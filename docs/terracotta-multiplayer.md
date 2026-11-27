@@ -23,6 +23,15 @@
 信息**——所以「联机」页底部固定展示署名卡片（项目主页 + 许可证 + 日志导出入口），
 该卡片不得删除。
 
+### 只做房主，不做房客
+
+IriX 是**服务器管理工具，不带 Minecraft 客户端**，所以联机页只提供「当房主」：
+把本机已经「对局域网开放」的世界共享出去、生成邀请码；房客（输入别人的邀请码
+进入房间）需要客户端才能进入，因此整条链路都不实现——`/state/guesting` 不调用，
+界面没有房客入口，页面只用一条说明提示用户去支持陶瓦联机的启动器里加房。
+`/state` 协议里的 `guest-*` 状态仍会被解析（保持协议完整、日志可读），但正常
+永远不会出现。
+
 ## 2. 代码结构
 
 | 文件 | 职责 | HMCL 对应物 |
@@ -57,13 +66,11 @@
 | `Preparing` | 下载或安装中 | 进度条（下载未知总量时不确定进度）+ 本地安装入口 |
 | `Launching` | 起子进程 / 等待端口文件 | 占位进度 |
 | `Unknown(port)` | 端口已就绪、尚未取到状态 | 占位进度 |
-| `Waiting` | `/state` = `waiting` | 「我想当房主」/「我想当房客」 |
+| `Waiting` | `/state` = `waiting` | 「我想当房主」+「本应用只支持房主」说明 |
 | `HostScanning` | 调 `/state/scanning` 后本地乐观状态 | 「退出」（`/state/ide`） |
 | `HostStarting` | `/state` = `host-starting` | 「退出」 |
 | `HostOk(room, profiles)` | `/state` = `host-ok` | 邀请码大号展示 + 自动复制 + 玩家列表 + 「退出」 |
-| `GuestConnecting` | 调 `/state/guesting` 后本地乐观状态 | 「退出」 |
-| `GuestStarting(difficulty)` | `/state` = `guest-starting` | 难度估算提示 + 「退出」 |
-| `GuestOk(url, profiles)` | `/state` = `guest-ok` | 备用联机地址（可复制）+ 玩家列表 + 「退出」 |
+| GuestConnecting / GuestStarting / GuestOk | 协议里仍会解析，但本应用**不会**调用 /state/guesting，正常不会出现 | 只给「退出」把核心复位 |
 | `ExceptionState(type)` | `/state` = `exception` | 按类型给出中文原因 + 「重试」+ 导出日志 |
 | `Fatal(type)` | 平台不支持 / 下载失败 / 安装失败 / 通讯失败 / 未知 | 可恢复的给「重试」，网络类追加下载渠道 |
 
@@ -72,7 +79,7 @@
 - **UI 假状态**：用户点按钮后先用 `index = -1` 的本地状态显示，等真实快照到达再覆盖；
   真实快照的 `index >= 0` 一定大于 -1，所以不会被挡住。
 - **乱序保护**：只接受 `index` 更大的快照（`_pollOnce`），避免并发响应把界面拉回旧状态。
-- **玩家列表刷新**：`HostOk/GuestOk` 的 `isForkOf(previous)`（`index - prev.index <= profile_index`）
+- **玩家列表刷新**：`HostOk`（以及协议里的 `GuestOk`）的 `isForkOf(previous)`（`index - prev.index <= profile_index`）
   表示同一房间的玩家列表更新，界面直接替换列表，不重新「开房」（也不重复复制邀请码）。
 
 ## 4. 本地控制 API
@@ -83,7 +90,6 @@
 GET /state                                   → {state, index, room?, url?, difficulty?, type?, profile_index?, profiles?}
 GET /state/ide                               → 回到空闲态（退出房间 / 停止扫描）
 GET /state/scanning?player=<名>&public_nodes=<url>&public_nodes=<url>…
-GET /state/guesting?room=<邀请码>&player=<名>&public_nodes=…
 GET /log?fetch=true                          → 联机核心日志（纯文本）
 ```
 
@@ -112,10 +118,8 @@ GET /log?fetch=true                          → 联机核心日志（纯文本�
 | 时机 | 占用变化 |
 | --- | --- |
 | 实例 A 点「我想当房主」（发起扫描） | A 成为占用者（记录 `instanceId` + 实例名） |
-| 实例 A 点「我想当房客」（发起加入） | 同上 |
-| 实例 B 打开联机页 | 只显示「联机功能正被其他实例使用」卡片 + `强制接管`，房主/房客入口、邀请码、玩家列表都不显示 |
-| 实例 B 直接调 API（绕过界面） | `startHostScanning` / `joinRoom` 返回 `busyOtherInstance`，不发任何请求 |
-| 实例 A 加入房间失败（邀请码错误） | 立刻归还占用（没有真的进房间） |
+| 实例 B 打开联机页 | 只显示「联机功能正被其他实例使用」卡片 + `强制接管`；房主入口、别人的邀请码与玩家列表都不显示 |
+| 实例 B 直接调 API（绕过界面） | `startHostScanning` 返回 `busyOtherInstance`，不发任何请求 |
 | 实例 A 点「退出」（`backToWaiting`） | 归还占用 |
 | 联机核心致命错误 / 未安装 / 启动中 / 重置核心 / 应用退出 | 归还占用 |
 | 实例 B 点「强制接管」 | 结束 A 的房间（`/state/ide`）→ 归还占用 → B 恢复可用 |

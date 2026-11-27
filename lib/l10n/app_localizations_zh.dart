@@ -5313,24 +5313,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get multiplayer_hostSkip => '直接开始扫描';
 
   @override
-  String get multiplayer_guestTitle => '我想当房客';
-
-  @override
-  String get multiplayer_guestDesc => '输入房主提供的邀请码加入游戏世界';
-
-  @override
-  String get multiplayer_guestPromptTitle => '请输入房主提供的邀请码';
-
-  @override
-  String get multiplayer_guestPromptHint => '邀请码';
-
-  @override
-  String get multiplayer_guestEmpty => '邀请码不能为空';
-
-  @override
-  String get multiplayer_guestInvalid => '邀请码错误';
-
-  @override
   String get multiplayer_scanningDesc =>
       '请启动 Minecraft 客户端，进入单人世界，按 ESC 键选择「对局域网开放」，点击「创建局域网世界」。';
 
@@ -5344,9 +5326,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get multiplayer_hostOkBack => '这将彻底关闭房间，其他房客将退出且无法再加入。';
 
   @override
-  String get multiplayer_guestBack => '这不会影响其他房客加入当前房间。';
-
-  @override
   String get multiplayer_roomCode => '邀请码（已自动复制到剪贴板）';
 
   @override
@@ -5357,17 +5336,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get multiplayer_roomCodeCopied => '已将邀请码复制到剪贴板';
-
-  @override
-  String get multiplayer_guestOkTitle => '请启动 Minecraft，选择「多人游戏」，双击进入陶瓦联机大厅。';
-
-  @override
-  String multiplayer_guestOkUrl(String url) {
-    return '备用联机地址：$url';
-  }
-
-  @override
-  String get multiplayer_copyUrl => '复制联机地址';
 
   @override
   String get multiplayer_exceptionBack => '可再试一次';
@@ -5415,7 +5383,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get multiplayer_actionBack => '退出';
 
   @override
-  String get multiplayer_actionCancel => '取消';
+  String get multiplayer_actionBackDesc => '结束当前房间并回到空闲';
+
+  @override
+  String get multiplayer_hostOnlyNotice =>
+      '本应用没有内置 Minecraft 客户端，因此只提供「当房主」：把自己的局域网世界共享出去并生成邀请码。想加入别人的房间，请在支持陶瓦联机的启动器里以房客身份进行。';
 
   @override
   String multiplayer_actionFailed(String error) {

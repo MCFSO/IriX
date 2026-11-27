@@ -191,23 +191,28 @@ log export) that must not be removed.
   `terracotta_launcher.dart` (`--hmcl <port file>` handshake + log pump) →
   `terracotta_control_api.dart` (control endpoints, HTTP via Rust
   `HttpFfiService`) → `terracotta_manager.dart` (global singleton state machine).
+- **Host-only**: IriX is a server manager with no Minecraft client, so only the
+  host side exists — share a LAN world and hand out an invite code. There is no
+  guest entry, `joinRoom()` was deleted and `/state/guesting` is never called.
+  The `guest-*` states stay in the parser (protocol completeness, readable logs)
+  but the UI only offers "quit" if one somehow shows up.
 - **Control protocol** (GET only, port from the handshake file):
   `/state`, `/state/ide`, `/state/scanning?player=&public_nodes=…`,
-  `/state/guesting?room=&player=&public_nodes=…`, `/log?fetch=true`. Public
+  `/log?fetch=true`. Public
   nodes come from `https://terracotta.glavo.site/nodes`; unlike HMCL the app
   does not filter by machine region (no reliable region source here).
 - **State machine**: `Bootstrap → Uninitialized/Preparing → Launching →
   Unknown(port) → Waiting → HostScanning/HostStarting/HostOk |
-  GuestConnecting/GuestStarting/GuestOk | ExceptionState | Fatal`. `/state`
-  snapshots carry a monotonic `index`; older snapshots are ignored, and local
-  optimistic states use `index = -1`. `profile_index` + `isForkOf()` distinguish
-  "player list refreshed" from "new room".
+  GuestConnecting/GuestStarting/GuestOk (protocol-only) | ExceptionState | Fatal`.
+  `/state` snapshots carry a monotonic `index`; older snapshots are ignored, and
+  local optimistic states use `index = -1`. `profile_index` + `isForkOf()`
+  distinguish "player list refreshed" from "new room".
 - **Polling**: 500 ms while the tab is visible, 15 s otherwise; 5 consecutive
   failures (or the child process exiting) ⇒ `Fatal(terracotta)` with a retry.
 - **Single-instance exclusivity**: the core can host only one room, so only one
   instance may use the feature at a time. `TerracottaManager.owner` records the
-  claiming `instanceId`/name; `startHostScanning`/`joinRoom` take
-  `instanceId`/`instanceName` and return `busyOtherInstance` for everyone else.
+  claiming `instanceId`/name; `startHostScanning(instanceId:, instanceName:)`
+  returns `busyOtherInstance` for everyone else.
   Other instances still see the tab, but with a "in use by instance X" card and a
   forced takeover action (which ends that room and returns ownership to idle).
   Ownership follows the instance, **not** the state: a polled `waiting` snapshot

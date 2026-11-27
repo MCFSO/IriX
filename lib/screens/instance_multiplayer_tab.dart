@@ -1,4 +1,4 @@
-// 实例「联机」Tab：陶瓦联机（Terracotta）控制台。
+﻿// 实例「联机」Tab：陶瓦联机（Terracotta）控制台。
 //
 // 界面结构对照 HMCL `ui/terracotta/TerracottaControllerPage`：
 //   状态标题 + 进度条 → 当前状态下可执行的动作卡片 → 玩家列表 → 署名/恢复入口。
@@ -200,7 +200,6 @@ class _InstanceMultiplayerTabState extends State<InstanceMultiplayerTab> {
       TerracottaFatal(:final type) => _fatalText(l, type),
       TerracottaGuestStarting(:final difficulty) =>
         '${_difficultyText(l, difficulty)}\n${l.multiplayer_difficultyNote}',
-      TerracottaGuestOk(:final url) => l.multiplayer_guestOkUrl(url),
       TerracottaUninitialized() => l.multiplayer_notice,
       _ => null,
     };
@@ -279,6 +278,8 @@ class _InstanceMultiplayerTabState extends State<InstanceMultiplayerTab> {
         ];
 
       case TerracottaWaiting():
+        // 本应用没有 Minecraft 客户端，只提供「房主」一侧：把本机局域网世界
+        // 共享出去并生成邀请码；房客（输入别人的邀请码加入）已移除。
         return [
           _ActionTile(
             icon: Icons.wifi_tethering,
@@ -286,12 +287,7 @@ class _InstanceMultiplayerTabState extends State<InstanceMultiplayerTab> {
             subtitle: l.multiplayer_hostDesc,
             onTap: _startHosting,
           ),
-          _ActionTile(
-            icon: Icons.group_add_outlined,
-            title: l.multiplayer_guestTitle,
-            subtitle: l.multiplayer_guestDesc,
-            onTap: _joinRoom,
-          ),
+          _InfoCard(text: l.multiplayer_hostOnlyNotice),
         ];
 
       case TerracottaHostScanning():
@@ -334,29 +330,14 @@ class _InstanceMultiplayerTabState extends State<InstanceMultiplayerTab> {
 
       case TerracottaGuestConnecting():
       case TerracottaGuestStarting():
+      case TerracottaGuestOk():
+        // 房客模式已移除，正常不会出现这些状态（协议里仍保留解析）；
+        // 万一联机核心报回来，只允许「退出」把它复位。
         return [
           _ActionTile(
             icon: Icons.stop_circle_outlined,
             title: l.multiplayer_actionBack,
-            subtitle: l.multiplayer_guestBack,
-            onTap: _manager.backToWaiting,
-          ),
-        ];
-
-      case TerracottaGuestOk(:final url):
-        return [
-          _InfoCard(text: l.multiplayer_guestOkTitle),
-          if (url.isNotEmpty)
-            _ActionTile(
-              icon: Icons.link,
-              title: l.multiplayer_copyUrl,
-              subtitle: url,
-              onTap: () => _copyText(url),
-            ),
-          _ActionTile(
-            icon: Icons.logout,
-            title: l.multiplayer_actionBack,
-            subtitle: l.multiplayer_guestBack,
+            subtitle: l.multiplayer_actionBackDesc,
             onTap: _manager.backToWaiting,
           ),
         ];
@@ -441,36 +422,6 @@ class _InstanceMultiplayerTabState extends State<InstanceMultiplayerTab> {
     if (!mounted) return;
     if (outcome == TerracottaActionOutcome.busyOtherInstance) {
       _toast(l.multiplayer_busyToast);
-    }
-  }
-
-  /// 房客：输入邀请码并加入。
-  Future<void> _joinRoom() async {
-    final l = AppLocalizations.of(context);
-    final code = await showAppDialog<String>(
-      context,
-      (context) => const _InviteCodeDialog(),
-    );
-    if (!mounted || code == null) return;
-    if (code.trim().isEmpty) {
-      _toast(l.multiplayer_guestEmpty);
-      return;
-    }
-    final result = await _manager.joinRoom(
-      code,
-      instanceId: widget.instanceId,
-      instanceName: widget.instanceName,
-    );
-    if (!mounted) return;
-    switch (result) {
-      case TerracottaJoinResult.invalidRoom:
-        _toast(l.multiplayer_guestInvalid);
-      case TerracottaJoinResult.notReady:
-        _toast(l.multiplayer_fatalTerracotta);
-      case TerracottaJoinResult.busyOtherInstance:
-        _toast(l.multiplayer_busyToast);
-      case TerracottaJoinResult.accepted:
-        break;
     }
   }
 
@@ -852,51 +803,6 @@ class _AttributionCard extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-/// 邀请码输入弹窗。
-///
-/// 控制器由弹窗自己持有并释放：若在 `showDialog` 返回后立刻 dispose，
-/// 关闭动画仍在重建 TextField，会触发「controller used after dispose」。
-class _InviteCodeDialog extends StatefulWidget {
-  const _InviteCodeDialog();
-
-  @override
-  State<_InviteCodeDialog> createState() => _InviteCodeDialogState();
-}
-
-class _InviteCodeDialogState extends State<_InviteCodeDialog> {
-  final TextEditingController _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _submit() => Navigator.of(context).pop(_controller.text);
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(l.multiplayer_guestPromptTitle),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        keyboardType: TextInputType.number,
-        decoration: InputDecoration(hintText: l.multiplayer_guestPromptHint),
-        onSubmitted: (_) => _submit(),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l.multiplayer_actionCancel),
-        ),
-        FilledButton(onPressed: _submit, child: Text(l.multiplayer_guestTitle)),
-      ],
     );
   }
 }

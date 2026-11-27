@@ -72,13 +72,9 @@ class FakeControlApi implements TerracottaControlApi {
 
   int stateCalls = 0;
   int scanningCalls = 0;
-  int guestingCalls = 0;
   int ideCalls = 0;
   bool throwOnState = false;
-  bool throwOnGuesting = false;
   String? lastScanningPlayer;
-  String? lastGuestingRoom;
-  String? lastGuestingPlayer;
   List<String> lastNodes = const [];
   List<String> nodes = const ['wss://node-a.example'];
 
@@ -111,20 +107,6 @@ class FakeControlApi implements TerracottaControlApi {
     scanningCalls++;
     lastScanningPlayer = player;
     lastNodes = publicNodes;
-  }
-
-  @override
-  Future<void> setGuesting(
-    int port, {
-    required String room,
-    required String player,
-    required List<String> publicNodes,
-  }) async {
-    guestingCalls++;
-    lastGuestingRoom = room;
-    lastGuestingPlayer = player;
-    lastNodes = publicNodes;
-    if (throwOnGuesting) throw const SocketException('bad request');
   }
 
   @override

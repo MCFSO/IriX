@@ -9468,42 +9468,6 @@ abstract class AppLocalizations {
   /// **'直接开始扫描'**
   String get multiplayer_hostSkip;
 
-  /// 房客入口
-  ///
-  /// In zh, this message translates to:
-  /// **'我想当房客'**
-  String get multiplayer_guestTitle;
-
-  /// 房客入口说明
-  ///
-  /// In zh, this message translates to:
-  /// **'输入房主提供的邀请码加入游戏世界'**
-  String get multiplayer_guestDesc;
-
-  /// 邀请码输入框标题
-  ///
-  /// In zh, this message translates to:
-  /// **'请输入房主提供的邀请码'**
-  String get multiplayer_guestPromptTitle;
-
-  /// 邀请码输入框提示
-  ///
-  /// In zh, this message translates to:
-  /// **'邀请码'**
-  String get multiplayer_guestPromptHint;
-
-  /// 邀请码为空提示
-  ///
-  /// In zh, this message translates to:
-  /// **'邀请码不能为空'**
-  String get multiplayer_guestEmpty;
-
-  /// 邀请码无效提示
-  ///
-  /// In zh, this message translates to:
-  /// **'邀请码错误'**
-  String get multiplayer_guestInvalid;
-
   /// 扫描局域网世界说明
   ///
   /// In zh, this message translates to:
@@ -9528,12 +9492,6 @@ abstract class AppLocalizations {
   /// **'这将彻底关闭房间，其他房客将退出且无法再加入。'**
   String get multiplayer_hostOkBack;
 
-  /// 房客退出说明
-  ///
-  /// In zh, this message translates to:
-  /// **'这不会影响其他房客加入当前房间。'**
-  String get multiplayer_guestBack;
-
   /// 邀请码标题
   ///
   /// In zh, this message translates to:
@@ -9557,24 +9515,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已将邀请码复制到剪贴板'**
   String get multiplayer_roomCodeCopied;
-
-  /// 房客成功加入后的指引
-  ///
-  /// In zh, this message translates to:
-  /// **'请启动 Minecraft，选择「多人游戏」，双击进入陶瓦联机大厅。'**
-  String get multiplayer_guestOkTitle;
-
-  /// 备用联机地址
-  ///
-  /// In zh, this message translates to:
-  /// **'备用联机地址：{url}'**
-  String multiplayer_guestOkUrl(String url);
-
-  /// 复制联机地址按钮
-  ///
-  /// In zh, this message translates to:
-  /// **'复制联机地址'**
-  String get multiplayer_copyUrl;
 
   /// 异常后重试说明
   ///
@@ -9660,11 +9600,17 @@ abstract class AppLocalizations {
   /// **'退出'**
   String get multiplayer_actionBack;
 
-  /// 取消按钮
+  /// 退出房间说明
   ///
   /// In zh, this message translates to:
-  /// **'取消'**
-  String get multiplayer_actionCancel;
+  /// **'结束当前房间并回到空闲'**
+  String get multiplayer_actionBackDesc;
+
+  /// 只提供房主模式说明
+  ///
+  /// In zh, this message translates to:
+  /// **'本应用没有内置 Minecraft 客户端，因此只提供「当房主」：把自己的局域网世界共享出去并生成邀请码。想加入别人的房间，请在支持陶瓦联机的启动器里以房客身份进行。'**
+  String get multiplayer_hostOnlyNotice;
 
   /// 操作失败提示
   ///

@@ -1,7 +1,13 @@
 // 陶瓦联机（Terracotta）全局管理器。
 //
 // 移植自 HMCL `TerracottaManager`：把「安装联机核心 → 启动子进程 → 轮询
-// `/state` → 房主/房客操作」串成一条状态机，供界面订阅。
+// `/state` → 房主开房」串成一条状态机，供界面订阅。
+//
+// 与 HMCL 的差异：本应用是服务器管理工具、**不带 Minecraft 客户端**，
+// 所以只保留「房主」一侧（把本机局域网世界共享出去并生成邀请码）；
+// 房客侧（输入邀请码加入别人的房间）以及对应的 `/state/guesting` 调用已移除。
+// `/state` 协议里的 guest-* 状态仍会被解析（保持协议完整、日志可读），
+// 但界面不再提供任何发起入口。
 //
 // 关键设计（与 HMCL 一致，便于对照排查）：
 // - 联机核心进程是**应用级全局**的：整个应用只跑一个，页面切换不会重启它；
@@ -47,21 +53,6 @@ enum TerracottaActionOutcome {
 
   /// 联机核心尚未就绪。
   notReady,
-}
-
-/// 房客加入房间的结果。
-enum TerracottaJoinResult {
-  /// 已发起连接（状态机会继续推进）。
-  accepted,
-
-  /// 邀请码被联机核心拒绝（通常是不存在/已过期）。
-  invalidRoom,
-
-  /// 当前没有可用的联机核心端口。
-  notReady,
-
-  /// 联机功能正被另一个实例使用。
-  busyOtherInstance,
 }
 
 /// 联机功能的占用者。
@@ -122,7 +113,7 @@ class TerracottaManager extends ChangeNotifier {
   final List<String> _processLogs = [];
   StreamSubscription<String>? _logSub;
 
-  /// 玩家名（出现在房主/房客的玩家列表里）。
+  /// 玩家名（出现在房间的玩家列表里）。
   String playerName = 'IriX';
 
   /// 最近一次操作失败的原因（界面用 SnackBar 呈现）。
@@ -358,44 +349,9 @@ class TerracottaManager extends ChangeNotifier {
     }
   }
 
-  /// 房客：用邀请码加入房间。
-  ///
-  /// 与 [startHostScanning] 一样受「同一时刻只能一个实例使用」约束。
-  Future<TerracottaJoinResult> joinRoom(
-    String room, {
-    required String instanceId,
-    String? instanceName,
-  }) async {
-    if (!isAvailableFor(instanceId)) {
-      return TerracottaJoinResult.busyOtherInstance;
-    }
-    final port = _port;
-    if (port == null) return TerracottaJoinResult.notReady;
-    final code = room.trim();
-    if (code.isEmpty) return TerracottaJoinResult.invalidRoom;
-    _claim(instanceId, instanceName);
-    try {
-      final nodes = await _api.fetchPublicNodes();
-      await _api.setGuesting(
-        port,
-        room: code,
-        player: playerName,
-        publicNodes: nodes,
-      );
-      _setState(TerracottaGuestConnecting(port: port, index: -1));
-      _restartDaemon();
-      return TerracottaJoinResult.accepted;
-    } catch (e) {
-      DevLog.instance.devWarn('terracotta', '加入房间失败: $e');
-      // 没有真正进房间：立刻把占用还回去，别让别的实例被无意义地挡住。
-      _release(instanceId);
-      return TerracottaJoinResult.invalidRoom;
-    }
-  }
-
   /// 强制接管：结束当前占用者的房间，把联机功能退回空闲。
   ///
-  /// 占用是「跟随房间生命周期」的：结束房间后谁都可以重新用房主/房客。
+  /// 占用是「跟随房间生命周期」的：结束房间后任何实例都可以重新开房。
   /// 这个入口用于「房间挂在一个已经不用的实例上」的兜底场景。
   Future<void> takeOverBy(String instanceId) async {
     if (_owner?.instanceId == instanceId) return;
@@ -420,13 +376,6 @@ class TerracottaManager extends ChangeNotifier {
           : instanceName.trim(),
     );
     DevLog.instance.devInfo('terracotta', '联机功能占用者 → $_owner');
-    notifyListeners();
-  }
-
-  /// 仅当占用者是自己时释放。
-  void _release(String instanceId) {
-    if (_owner?.instanceId != instanceId) return;
-    _owner = null;
     notifyListeners();
   }
 

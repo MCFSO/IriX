@@ -5512,26 +5512,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get multiplayer_hostSkip => 'Scan anyway';
 
   @override
-  String get multiplayer_guestTitle => 'Join a room';
-
-  @override
-  String get multiplayer_guestDesc =>
-      'Enter the invite code provided by the host';
-
-  @override
-  String get multiplayer_guestPromptTitle =>
-      'Enter the invite code from the host';
-
-  @override
-  String get multiplayer_guestPromptHint => 'Invite code';
-
-  @override
-  String get multiplayer_guestEmpty => 'The invite code cannot be empty';
-
-  @override
-  String get multiplayer_guestInvalid => 'Invalid invite code';
-
-  @override
   String get multiplayer_scanningDesc =>
       'Start the Minecraft client, open a single-player world, press ESC, choose \"Open to LAN\" and click \"Start LAN World\".';
 
@@ -5547,10 +5527,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'This closes the room; other guests leave and cannot rejoin.';
 
   @override
-  String get multiplayer_guestBack =>
-      'This does not affect other guests in this room.';
-
-  @override
   String get multiplayer_roomCode => 'Invite code (copied to clipboard)';
 
   @override
@@ -5562,18 +5538,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get multiplayer_roomCodeCopied => 'Invite code copied to clipboard';
-
-  @override
-  String get multiplayer_guestOkTitle =>
-      'Start Minecraft, open Multiplayer and double-click the Terracotta lobby.';
-
-  @override
-  String multiplayer_guestOkUrl(String url) {
-    return 'Fallback address: $url';
-  }
-
-  @override
-  String get multiplayer_copyUrl => 'Copy join address';
 
   @override
   String get multiplayer_exceptionBack => 'You can try again';
@@ -5628,7 +5592,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get multiplayer_actionBack => 'Quit';
 
   @override
-  String get multiplayer_actionCancel => 'Cancel';
+  String get multiplayer_actionBackDesc =>
+      'Ends the current room and returns to idle';
+
+  @override
+  String get multiplayer_hostOnlyNotice =>
+      'This app has no built-in Minecraft client, so only hosting is available: share your LAN world and get an invite code. To join someone else\'s room, use a launcher that supports Terracotta as a guest.';
 
   @override
   String multiplayer_actionFailed(String error) {
