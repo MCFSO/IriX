@@ -4966,13 +4966,13 @@ abstract class AppLocalizations {
   /// No description provided for @nbt_importFailed.
   ///
   /// In zh, this message translates to:
-  /// **'导入失败'**
+  /// **'导入失败：{e}'**
   String nbt_importFailed(String e);
 
   /// No description provided for @nbt_parseFailed.
   ///
   /// In zh, this message translates to:
-  /// **'解析失败'**
+  /// **'解析失败：{e}'**
   String nbt_parseFailed(String e);
 
   /// No description provided for @nbt_exported.
@@ -4984,19 +4984,19 @@ abstract class AppLocalizations {
   /// No description provided for @nbt_exportFailed.
   ///
   /// In zh, this message translates to:
-  /// **'导出失败'**
+  /// **'导出失败：{e}'**
   String nbt_exportFailed(String e);
 
   /// No description provided for @nbt_generateSnbtFailed.
   ///
   /// In zh, this message translates to:
-  /// **'生成 SNBT 失败'**
+  /// **'生成 SNBT 失败：{e}'**
   String nbt_generateSnbtFailed(String e);
 
   /// No description provided for @nbt_searchFailed.
   ///
   /// In zh, this message translates to:
-  /// **'搜索失败'**
+  /// **'搜索失败：{e}'**
   String nbt_searchFailed(String e);
 
   /// No description provided for @nbt_editValueTitle.
@@ -5014,7 +5014,7 @@ abstract class AppLocalizations {
   /// No description provided for @configEditor_saveFailed.
   ///
   /// In zh, this message translates to:
-  /// **'保存失败'**
+  /// **'保存失败：{e}'**
   String configEditor_saveFailed(String e);
 
   /// No description provided for @configEditor_importedAnnotations.
@@ -5026,7 +5026,7 @@ abstract class AppLocalizations {
   /// No description provided for @configEditor_importFailed.
   ///
   /// In zh, this message translates to:
-  /// **'导入失败'**
+  /// **'导入失败：{e}'**
   String configEditor_importFailed(String e);
 
   /// No description provided for @configEditor_noMatch.
@@ -6082,13 +6082,13 @@ abstract class AppLocalizations {
   /// No description provided for @instanceDetail_startFailed.
   ///
   /// In zh, this message translates to:
-  /// **'启动失败：'**
+  /// **'启动失败：{error}'**
   String instanceDetail_startFailed(String error);
 
   /// No description provided for @instanceDetail_restartFailed.
   ///
   /// In zh, this message translates to:
-  /// **'重启失败：'**
+  /// **'重启失败：{error}'**
   String instanceDetail_restartFailed(String error);
 
   /// No description provided for @instanceDetail_backupSaved.
@@ -6106,67 +6106,67 @@ abstract class AppLocalizations {
   /// No description provided for @instanceDetail_errorCode.
   ///
   /// In zh, this message translates to:
-  /// **'错误码'**
+  /// **'错误码 {code}'**
   String instanceDetail_errorCode(int code);
 
   /// No description provided for @instanceDetail_selectedCount.
   ///
   /// In zh, this message translates to:
-  /// **'已选择  /  项'**
+  /// **'已选择 {selected} / {total} 项'**
   String instanceDetail_selectedCount(int selected, int total);
 
   /// No description provided for @instanceDetail_switchedToMode.
   ///
   /// In zh, this message translates to:
-  /// **'已切换为「」运行'**
+  /// **'已切换为「{mode}」运行'**
   String instanceDetail_switchedToMode(String mode);
 
   /// No description provided for @instanceDetail_eulaWriteFailed.
   ///
   /// In zh, this message translates to:
-  /// **'写入 eula.txt 失败:'**
+  /// **'写入 eula.txt 失败：{error}'**
   String instanceDetail_eulaWriteFailed(String error);
 
   /// No description provided for @nodeDetail_onlineWithAddr.
   ///
   /// In zh, this message translates to:
-  /// **'节点在线 ·  '**
+  /// **'节点在线 · {address}'**
   String nodeDetail_onlineWithAddr(String address);
 
   /// No description provided for @nodeDetail_offlineWithError.
   ///
   /// In zh, this message translates to:
-  /// **'节点离线：'**
+  /// **'节点离线：{error}'**
   String nodeDetail_offlineWithError(String error);
 
   /// No description provided for @nodeDetail_notLocalAddress.
   ///
   /// In zh, this message translates to:
-  /// **'「」不是本地地址，请确认 irix-node 已在该服务器上运行。'**
+  /// **'「{name}」不是本地地址，请确认 irix-node 已在该服务器上运行。'**
   String nodeDetail_notLocalAddress(String name);
 
   /// No description provided for @nodeDetail_cannotGetInfo.
   ///
   /// In zh, this message translates to:
-  /// **'无法获取节点信息\n'**
+  /// **'无法获取节点信息（{url}）'**
   String nodeDetail_cannotGetInfo(String url);
 
   /// No description provided for @nodeDetail_daemonCount.
   ///
   /// In zh, this message translates to:
-  /// **' 个'**
+  /// **'{count} 个'**
   String nodeDetail_daemonCount(int count);
 
   /// No description provided for @nodeDetail_runningTotal.
   ///
   /// In zh, this message translates to:
-  /// **'运行  / 共  '**
+  /// **'运行 {running} / 共 {total}'**
   String nodeDetail_runningTotal(int running, int total);
 
   /// No description provided for @nodeDetail_daemonListLine.
   ///
   /// In zh, this message translates to:
-  /// **' ·  · '**
+  /// **'{status} · {version} · {ip}:{port}'**
   String nodeDetail_daemonListLine(
     String status,
     String version,
@@ -6177,49 +6177,49 @@ abstract class AppLocalizations {
   /// No description provided for @nodeDetail_instanceCount.
   ///
   /// In zh, this message translates to:
-  /// **'共  个实例'**
+  /// **'共 {count} 个实例'**
   String nodeDetail_instanceCount(int count);
 
   /// No description provided for @nodeDetail_deleteUserConfirm.
   ///
   /// In zh, this message translates to:
-  /// **'删除用户「」？'**
+  /// **'删除用户「{username}」？'**
   String nodeDetail_deleteUserConfirm(String username);
 
   /// No description provided for @nodeDetail_registered.
   ///
   /// In zh, this message translates to:
-  /// **'注册  '**
+  /// **'注册 {time}'**
   String nodeDetail_registered(String time);
 
   /// No description provided for @nodeDetail_instancesCount.
   ///
   /// In zh, this message translates to:
-  /// **'实例  个'**
+  /// **'实例 {count} 个'**
   String nodeDetail_instancesCount(int count);
 
   /// No description provided for @nodeDetail_installingJdk.
   ///
   /// In zh, this message translates to:
-  /// **'安装 JDK  中…'**
+  /// **'安装 JDK {major} 中…'**
   String nodeDetail_installingJdk(int major);
 
   /// No description provided for @nodeDetail_jdkInstalled.
   ///
   /// In zh, this message translates to:
-  /// **'JDK  安装完成'**
+  /// **'JDK {major} 安装完成'**
   String nodeDetail_jdkInstalled(int major);
 
   /// No description provided for @nodeDetail_jdkInstallFailed.
   ///
   /// In zh, this message translates to:
-  /// **'JDK  安装失败'**
+  /// **'JDK {major} 安装失败'**
   String nodeDetail_jdkInstallFailed(int major);
 
   /// No description provided for @nodeDetail_uninstallJdkTitle.
   ///
   /// In zh, this message translates to:
-  /// **'卸载 JDK ？'**
+  /// **'卸载 JDK {major}？'**
   String nodeDetail_uninstallJdkTitle(int major);
 
   /// No description provided for @nodeDetail_uninstallJdkContent.
@@ -6231,37 +6231,37 @@ abstract class AppLocalizations {
   /// No description provided for @nodeDetail_importedInstance.
   ///
   /// In zh, this message translates to:
-  /// **'已导入实例 ，请在「实例」标签页查看'**
+  /// **'已导入实例 {uuid}，请在「实例」标签页查看'**
   String nodeDetail_importedInstance(String uuid);
 
   /// No description provided for @nodeDetail_importFailedWith.
   ///
   /// In zh, this message translates to:
-  /// **'导入失败：'**
+  /// **'导入失败：{error}'**
   String nodeDetail_importFailedWith(String error);
 
   /// No description provided for @nodeDetail_coreDownloadStarted.
   ///
   /// In zh, this message translates to:
-  /// **'已开始下载核心（任务 ），进度见节点日志'**
+  /// **'已开始下载核心（任务 {jobId}），进度见节点日志'**
   String nodeDetail_coreDownloadStarted(String jobId);
 
   /// No description provided for @nodeDetail_coreDownloadFailed.
   ///
   /// In zh, this message translates to:
-  /// **'核心下载失败：'**
+  /// **'核心下载失败：{error}'**
   String nodeDetail_coreDownloadFailed(String error);
 
   /// No description provided for @nodeDetail_loadFailed.
   ///
   /// In zh, this message translates to:
-  /// **'读取负载失败：'**
+  /// **'读取负载失败：{error}'**
   String nodeDetail_loadFailed(String error);
 
   /// No description provided for @nodeDetail_auditFailed.
   ///
   /// In zh, this message translates to:
-  /// **'读取审计日志失败：'**
+  /// **'读取审计日志失败：{error}'**
   String nodeDetail_auditFailed(String error);
 
   /// No description provided for @nodeDetail_javaRuntimeDesc.
@@ -6273,7 +6273,7 @@ abstract class AppLocalizations {
   /// No description provided for @nodeDetail_installJdk.
   ///
   /// In zh, this message translates to:
-  /// **'安装 JDK  '**
+  /// **'安装 JDK {major}'**
   String nodeDetail_installJdk(int major);
 
   /// frp_remotePortLabel

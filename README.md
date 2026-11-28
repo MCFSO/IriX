@@ -40,6 +40,16 @@ AI作品轻喷
 | 开发者日志 | devlog crate（后台线程全量落盘） |
 | 插件宿主 | plugin_host crate（libloading 加载 C ABI 原生插件 + catch_unwind 隔离 + 事件分发 + 权限检查） |
 
+## 架构
+
+架构图**不是手画的**，由代码推导后生成并接受 CI 校验：
+
+- 图与模块清单：[docs/architecture.md](docs/architecture.md)（Rust workspace 依赖图 + Dart ⇄ Rust ⇄ 外部边界图 + 模块/多语言清单）
+- 生成/校验：`dart tool/architecture_diagram.dart` / `dart tool/architecture_diagram.dart check`
+- 事实来源：`rust/Cargo.toml` 与各 crate 的 `Cargo.toml`、`lib/services/*.dart` 里的 `openRustLibrary(...)` 与 import 关系、代码中的 URL 字面量、`lib/l10n/*.arb`
+- 改了模块结构只需重新生成一次；忘记生成会让 CI 直接红，所以图不会和代码漂移
+- 多语言（zh / en，gen-l10n + ARB 一致性校验）：[docs/localization.md](docs/localization.md)
+
 ## 构建
 
 ### 前置条件

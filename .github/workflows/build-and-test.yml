@@ -94,6 +94,16 @@ jobs:
       - name: Verify FFI library lists are in sync
         run: dart tool/ffi_dlls.dart lists
 
+      # 跨语言漏翻/占位符丢失在编译期完全看不出来（Dart 只校验模板生成的签名），
+      # 这里校验各语言 ARB 的 key 集合、消息文本里的占位符、以及代码引用的 key 是否存在。
+      - name: Verify localization ARB files are consistent
+        run: dart tool/l10n_check.dart
+
+      # 架构图由代码推导（Cargo.toml 依赖 + Dart import + URL 字面量），
+      # 改了模块结构就得重新生成，否则 CI 直接失败，避免图烂掉。
+      - name: Verify architecture diagram is up to date
+        run: dart tool/architecture_diagram.dart check
+
       - name: Run Rust tests
         run: cd rust && cargo test --release
 

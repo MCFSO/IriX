@@ -387,6 +387,31 @@ pre-release ordering.
   `Stable-vX.Y.Z`, keep asset names `irix-<version>-<platform>-<arch>.<ext>` and upload
   them to GitHub so the API exposes `digest`. Full design: `docs/ota-update.md`.
 
+### Localization (l10n) and generated architecture diagram
+
+Both are **tooling-enforced**; run them before committing:
+
+```bash
+dart tool/l10n_check.dart                 # ARB consistency (CI: "Verify localization ARB files are consistent")
+dart tool/l10n_check.dart unused          # list keys not referenced by code (advisory)
+dart tool/architecture_diagram.dart       # regenerate docs/architecture.md (CI: "Verify architecture diagram is up to date")
+dart tool/architecture_diagram.dart check # fail if the committed diagram drifted from code
+flutter gen-l10n                          # regenerate lib/l10n/app_localizations*.dart (never edit by hand)
+```
+
+- **l10n**: `l10n.yaml` + `lib/l10n/app_zh.arb` (template) + `app_en.arb`; 2 locales ×
+  1607 keys; `nullable-getter: false`; `LocaleSettings` persists the choice in the settings
+  table and `main.dart` rebuilds `MaterialApp` on change. Adding a string: template text +
+  `@key.placeholders` (types) → same key in every other ARB (text only) → `flutter gen-l10n`.
+  `l10n_check` compares placeholders **inside the message text**, not per-locale `@`
+  metadata (only the template's metadata drives generated signatures), plus key-set
+  equality and "every `l.xxx` referenced in code exists". Details: `docs/localization.md`.
+- **Architecture diagram**: generated from `rust/Cargo.toml` (members, crate deps,
+  crate-type), `openRustLibrary(...)`/import scanning under `lib/services`, URL literals in
+  HTTP-using files, and `lib/l10n/*.arb`. Output: `docs/architecture.md` (Rust dependency
+  graph + Dart⇄Rust⇄external boundary graph + module/l10n tables). No hand-maintained node
+  lists — change code, re-run the generator, CI keeps it honest.
+
 ### Test conventions
 
 - Pure Dart unit tests: `test/` root

@@ -2803,12 +2803,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String nbt_importFailed(String e) {
-    return 'Import failed';
+    return 'Import failed: $e';
   }
 
   @override
   String nbt_parseFailed(String e) {
-    return 'Parse failed';
+    return 'Parse failed: $e';
   }
 
   @override
@@ -2818,17 +2818,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String nbt_exportFailed(String e) {
-    return 'Export failed';
+    return 'Export failed: $e';
   }
 
   @override
   String nbt_generateSnbtFailed(String e) {
-    return 'Failed to generate SNBT';
+    return 'Failed to generate SNBT: $e';
   }
 
   @override
   String nbt_searchFailed(String e) {
-    return 'Search failed';
+    return 'Search failed: $e';
   }
 
   @override
@@ -2843,7 +2843,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String configEditor_saveFailed(String e) {
-    return 'Save failed';
+    return 'Save failed: $e';
   }
 
   @override
@@ -2853,7 +2853,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String configEditor_importFailed(String e) {
-    return 'Import failed';
+    return 'Import failed: $e';
   }
 
   @override
@@ -3435,12 +3435,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String instanceDetail_startFailed(String error) {
-    return 'Failed to start:';
+    return 'Failed to start: $error';
   }
 
   @override
   String instanceDetail_restartFailed(String error) {
-    return 'Failed to restart:';
+    return 'Failed to restart: $error';
   }
 
   @override
@@ -3455,52 +3455,52 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String instanceDetail_errorCode(int code) {
-    return 'Error code';
+    return 'Error code $code';
   }
 
   @override
   String instanceDetail_selectedCount(int selected, int total) {
-    return 'Selected  /  items';
+    return 'Selected $selected / $total items';
   }
 
   @override
   String instanceDetail_switchedToMode(String mode) {
-    return 'Switched to  run mode';
+    return 'Switched to $mode run mode';
   }
 
   @override
   String instanceDetail_eulaWriteFailed(String error) {
-    return 'Failed to write eula.txt:';
+    return 'Failed to write eula.txt: $error';
   }
 
   @override
   String nodeDetail_onlineWithAddr(String address) {
-    return 'Node online ·  ';
+    return 'Node online · $address';
   }
 
   @override
   String nodeDetail_offlineWithError(String error) {
-    return 'Node offline:';
+    return 'Node offline: $error';
   }
 
   @override
   String nodeDetail_notLocalAddress(String name) {
-    return '\"\" is not a local address; please confirm irix-node is running on this server.';
+    return '\"$name\" is not a local address; please confirm irix-node is running on this server.';
   }
 
   @override
   String nodeDetail_cannotGetInfo(String url) {
-    return 'Unable to get node info\n';
+    return 'Unable to get node info ($url)';
   }
 
   @override
   String nodeDetail_daemonCount(int count) {
-    return ' daemons';
+    return '$count daemons';
   }
 
   @override
   String nodeDetail_runningTotal(int running, int total) {
-    return 'Running  / Total  ';
+    return 'Running $running / Total $total';
   }
 
   @override
@@ -3510,47 +3510,47 @@ class AppLocalizationsEn extends AppLocalizations {
     String ip,
     int port,
   ) {
-    return ' ·  · ';
+    return '$status · $version · $ip:$port';
   }
 
   @override
   String nodeDetail_instanceCount(int count) {
-    return ' instances total';
+    return '$count instances total';
   }
 
   @override
   String nodeDetail_deleteUserConfirm(String username) {
-    return 'Delete user \"\"?';
+    return 'Delete user \"$username\"?';
   }
 
   @override
   String nodeDetail_registered(String time) {
-    return 'Registered  ';
+    return 'Registered $time';
   }
 
   @override
   String nodeDetail_instancesCount(int count) {
-    return ' instances';
+    return '$count instances';
   }
 
   @override
   String nodeDetail_installingJdk(int major) {
-    return 'Installing JDK …';
+    return 'Installing JDK $major…';
   }
 
   @override
   String nodeDetail_jdkInstalled(int major) {
-    return 'JDK  installed';
+    return 'JDK $major installed';
   }
 
   @override
   String nodeDetail_jdkInstallFailed(int major) {
-    return 'JDK  installation failed';
+    return 'JDK $major installation failed';
   }
 
   @override
   String nodeDetail_uninstallJdkTitle(int major) {
-    return 'Uninstall JDK ?';
+    return 'Uninstall JDK $major?';
   }
 
   @override
@@ -3560,32 +3560,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String nodeDetail_importedInstance(String uuid) {
-    return 'Imported instance ; check the \"Instances\" tab';
+    return 'Imported instance $uuid; check the \"Instances\" tab';
   }
 
   @override
   String nodeDetail_importFailedWith(String error) {
-    return 'Import failed:';
+    return 'Import failed: $error';
   }
 
   @override
   String nodeDetail_coreDownloadStarted(String jobId) {
-    return 'Started downloading core (task ); see node logs for progress';
+    return 'Started downloading core (task $jobId); see node logs for progress';
   }
 
   @override
   String nodeDetail_coreDownloadFailed(String error) {
-    return 'Core download failed:';
+    return 'Core download failed: $error';
   }
 
   @override
   String nodeDetail_loadFailed(String error) {
-    return 'Failed to read load:';
+    return 'Failed to read load: $error';
   }
 
   @override
   String nodeDetail_auditFailed(String error) {
-    return 'Failed to read audit log:';
+    return 'Failed to read audit log: $error';
   }
 
   @override
@@ -3595,7 +3595,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String nodeDetail_installJdk(int major) {
-    return 'Install JDK  ';
+    return 'Install JDK $major';
   }
 
   @override

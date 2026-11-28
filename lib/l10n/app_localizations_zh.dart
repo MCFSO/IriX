@@ -2701,12 +2701,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String nbt_importFailed(String e) {
-    return '导入失败';
+    return '导入失败：$e';
   }
 
   @override
   String nbt_parseFailed(String e) {
-    return '解析失败';
+    return '解析失败：$e';
   }
 
   @override
@@ -2716,17 +2716,17 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String nbt_exportFailed(String e) {
-    return '导出失败';
+    return '导出失败：$e';
   }
 
   @override
   String nbt_generateSnbtFailed(String e) {
-    return '生成 SNBT 失败';
+    return '生成 SNBT 失败：$e';
   }
 
   @override
   String nbt_searchFailed(String e) {
-    return '搜索失败';
+    return '搜索失败：$e';
   }
 
   @override
@@ -2741,7 +2741,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String configEditor_saveFailed(String e) {
-    return '保存失败';
+    return '保存失败：$e';
   }
 
   @override
@@ -2751,7 +2751,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String configEditor_importFailed(String e) {
-    return '导入失败';
+    return '导入失败：$e';
   }
 
   @override
@@ -3307,12 +3307,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String instanceDetail_startFailed(String error) {
-    return '启动失败：';
+    return '启动失败：$error';
   }
 
   @override
   String instanceDetail_restartFailed(String error) {
-    return '重启失败：';
+    return '重启失败：$error';
   }
 
   @override
@@ -3327,52 +3327,52 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String instanceDetail_errorCode(int code) {
-    return '错误码';
+    return '错误码 $code';
   }
 
   @override
   String instanceDetail_selectedCount(int selected, int total) {
-    return '已选择  /  项';
+    return '已选择 $selected / $total 项';
   }
 
   @override
   String instanceDetail_switchedToMode(String mode) {
-    return '已切换为「」运行';
+    return '已切换为「$mode」运行';
   }
 
   @override
   String instanceDetail_eulaWriteFailed(String error) {
-    return '写入 eula.txt 失败:';
+    return '写入 eula.txt 失败：$error';
   }
 
   @override
   String nodeDetail_onlineWithAddr(String address) {
-    return '节点在线 ·  ';
+    return '节点在线 · $address';
   }
 
   @override
   String nodeDetail_offlineWithError(String error) {
-    return '节点离线：';
+    return '节点离线：$error';
   }
 
   @override
   String nodeDetail_notLocalAddress(String name) {
-    return '「」不是本地地址，请确认 irix-node 已在该服务器上运行。';
+    return '「$name」不是本地地址，请确认 irix-node 已在该服务器上运行。';
   }
 
   @override
   String nodeDetail_cannotGetInfo(String url) {
-    return '无法获取节点信息\n';
+    return '无法获取节点信息（$url）';
   }
 
   @override
   String nodeDetail_daemonCount(int count) {
-    return ' 个';
+    return '$count 个';
   }
 
   @override
   String nodeDetail_runningTotal(int running, int total) {
-    return '运行  / 共  ';
+    return '运行 $running / 共 $total';
   }
 
   @override
@@ -3382,47 +3382,47 @@ class AppLocalizationsZh extends AppLocalizations {
     String ip,
     int port,
   ) {
-    return ' ·  · ';
+    return '$status · $version · $ip:$port';
   }
 
   @override
   String nodeDetail_instanceCount(int count) {
-    return '共  个实例';
+    return '共 $count 个实例';
   }
 
   @override
   String nodeDetail_deleteUserConfirm(String username) {
-    return '删除用户「」？';
+    return '删除用户「$username」？';
   }
 
   @override
   String nodeDetail_registered(String time) {
-    return '注册  ';
+    return '注册 $time';
   }
 
   @override
   String nodeDetail_instancesCount(int count) {
-    return '实例  个';
+    return '实例 $count 个';
   }
 
   @override
   String nodeDetail_installingJdk(int major) {
-    return '安装 JDK  中…';
+    return '安装 JDK $major 中…';
   }
 
   @override
   String nodeDetail_jdkInstalled(int major) {
-    return 'JDK  安装完成';
+    return 'JDK $major 安装完成';
   }
 
   @override
   String nodeDetail_jdkInstallFailed(int major) {
-    return 'JDK  安装失败';
+    return 'JDK $major 安装失败';
   }
 
   @override
   String nodeDetail_uninstallJdkTitle(int major) {
-    return '卸载 JDK ？';
+    return '卸载 JDK $major？';
   }
 
   @override
@@ -3432,32 +3432,32 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String nodeDetail_importedInstance(String uuid) {
-    return '已导入实例 ，请在「实例」标签页查看';
+    return '已导入实例 $uuid，请在「实例」标签页查看';
   }
 
   @override
   String nodeDetail_importFailedWith(String error) {
-    return '导入失败：';
+    return '导入失败：$error';
   }
 
   @override
   String nodeDetail_coreDownloadStarted(String jobId) {
-    return '已开始下载核心（任务 ），进度见节点日志';
+    return '已开始下载核心（任务 $jobId），进度见节点日志';
   }
 
   @override
   String nodeDetail_coreDownloadFailed(String error) {
-    return '核心下载失败：';
+    return '核心下载失败：$error';
   }
 
   @override
   String nodeDetail_loadFailed(String error) {
-    return '读取负载失败：';
+    return '读取负载失败：$error';
   }
 
   @override
   String nodeDetail_auditFailed(String error) {
-    return '读取审计日志失败：';
+    return '读取审计日志失败：$error';
   }
 
   @override
@@ -3467,7 +3467,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String nodeDetail_installJdk(int major) {
-    return '安装 JDK  ';
+    return '安装 JDK $major';
   }
 
   @override
