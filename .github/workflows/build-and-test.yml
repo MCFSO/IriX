@@ -159,6 +159,12 @@ jobs:
           Copy-Item rust/target/release/xmc_device_auth.dll windows/runner/ -Force
           Copy-Item rust/target/release/xmc_time.dll windows/runner/ -Force
 
+      # windows-latest 现在解析到 windows-2025-vs2026 镜像，其 Git Bash 里没有
+      # unzip；subosito/flutter-action 的 setup.sh 会用 unzip 解压 Flutter SDK
+      # （缺失时该步直接以 127 退出）。这里先补上。
+      - name: Install unzip (required by flutter-action)
+        run: choco install unzip -y --no-progress
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
