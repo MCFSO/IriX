@@ -82,7 +82,7 @@ class CustomFrpProvider extends FrpProvider {
   Future<void> logout() async {
     await DatabaseManager.instance.setSetting(_keyServer, '');
     await DatabaseManager.instance.setSetting(_keyToken, '');
-    await FrpcManager.instance.stopAll();
+    await FrpcManager.instance.stopMatching(processKeyPrefix);
   }
 
   @override

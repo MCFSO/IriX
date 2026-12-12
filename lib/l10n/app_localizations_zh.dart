@@ -1210,8 +1210,9 @@ class AppLocalizationsZh extends AppLocalizations {
       '登录 ChmlFrp 账号后可为服务器创建端口映射（隧道），\n并在 IriX 内一键启动 frpc 实现内网穿透。';
 
   @override
-  String get frp_loginPromptOpen =>
-      '登录 OpenFrp 后可为服务器创建端口映射（隧道），\n并在 IriX 内一键启动 frpc 实现内网穿透。';
+  String frp_loginPromptOpen(String provider) {
+    return '登录 $provider 后可为服务器创建端口映射（隧道），\n并在 IriX 内一键启动 frpc 实现内网穿透。';
+  }
 
   @override
   String get frp_configFrps => '配置 frps';
@@ -1251,6 +1252,89 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get frp_stop => '停止';
+
+  @override
+  String get frp_stopAll => '全部停止 frpc';
+
+  @override
+  String frp_runningTunnels(int count) {
+    return '$count 条隧道运行中';
+  }
+
+  @override
+  String get about_title => '关于';
+
+  @override
+  String get about_tagline => 'Minecraft 服务器管理工具';
+
+  @override
+  String about_version(String version) {
+    return '版本 $version';
+  }
+
+  @override
+  String about_build(String build) {
+    return '构建号 $build';
+  }
+
+  @override
+  String get about_runtimeTitle => '运行环境';
+
+  @override
+  String get about_checkUpdate => '检查更新';
+
+  @override
+  String get about_checking => '正在检查…';
+
+  @override
+  String about_upToDate(String version) {
+    return '已是最新版本（$version）';
+  }
+
+  @override
+  String get about_openLicenses => '开源许可';
+
+  @override
+  String get about_projectHome => '项目主页';
+
+  @override
+  String get about_feedback => '问题反馈';
+
+  @override
+  String get about_openFailed => '无法打开链接，请检查系统默认浏览器';
+
+  @override
+  String get about_creditsTitle => '鸣谢';
+
+  @override
+  String get about_creditsIntro => 'IriX 站在这些开源项目与第三方服务之上，感谢作者们的付出。';
+
+  @override
+  String get about_creditsUi => '界面与运行时';
+
+  @override
+  String get about_creditsRust => 'Rust 底层依赖';
+
+  @override
+  String get about_creditsTunnel => '联机与内网穿透';
+
+  @override
+  String get about_creditsServices => '第三方服务与 API';
+
+  @override
+  String get about_creditsDesign => '设计参考';
+
+  @override
+  String get about_creditsFonts => '内置字体';
+
+  @override
+  String get about_servicesNotice =>
+      '第三方服务由其提供商独立运营，账号、服务条款与数据归各自所有；IriX 仅调用其公开 API。';
+
+  @override
+  String about_copyright(String year) {
+    return '© $year IriX contributors · 本项目与 Mojang / Microsoft 无关';
+  }
 
   @override
   String get frp_encrypt => '加密';
@@ -4288,12 +4372,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get nodes_emptyHint =>
       'MCSM：连接 MCSManager 面板\nNode：本地 Go 语言节点（node/ 目录）';
-
-  @override
-  String get nodes_daemonRunning => '本地节点守护进程正在运行';
-
-  @override
-  String get nodes_daemonHint => '提示：Node 类型节点需要先运行 node/ 目录构建的 irix-node 服务';
 
   @override
   String hangar_installedToNode(String nodeName) {

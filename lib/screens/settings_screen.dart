@@ -10,6 +10,7 @@
 //   数据库    —— 表格每页行数
 //   Java 管理 —— 移植自 HMCL 的 Java 运行时管理（JavaManagementSection）
 //   软件更新  —— OTA：当前版本、自动检查开关、手动检查更新
+//   关于      —— 版本号、运行环境、开源许可、鸣谢（AboutSection）
 //
 // 所有修改即时生效并持久化到 SQLite settings 表（与原弹窗行为一致）。
 
@@ -39,6 +40,7 @@ import '../state/app_state.dart';
 import '../state/cluster_state.dart';
 import '../state/node_state.dart';
 import '../utils/apple_widgets.dart';
+import '../widgets/about_section.dart';
 import '../widgets/java_management_section.dart';
 import '../widgets/update_dialog.dart';
 
@@ -50,7 +52,8 @@ enum SettingsSection {
   plugins('插件', Icons.extension_outlined),
   database('数据库', Icons.table_chart_outlined),
   java('Java 管理', Icons.coffee_outlined),
-  update('软件更新', Icons.system_update_alt);
+  update('软件更新', Icons.system_update_alt),
+  about('关于', Icons.info_outline);
 
   const SettingsSection(this.label, this.icon);
 
@@ -131,6 +134,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return _JavaSection();
       case SettingsSection.update:
         return const _UpdateSection();
+      case SettingsSection.about:
+        // 更新会重启应用，把运行中的实例数带过去用于风险提示。
+        return AboutSection(
+          runningInstancesOf: () => context
+              .read<AppState>()
+              .instances
+              .where((i) => i.status.isActive)
+              .length,
+        );
     }
   }
 }

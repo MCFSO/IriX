@@ -9,7 +9,6 @@ import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/node.dart';
-import '../services/node_daemon_launcher.dart';
 import '../state/node_state.dart';
 import '../utils/apple_widgets.dart';
 import '../widgets/add_node_dialog.dart';
@@ -157,19 +156,6 @@ class _NodesScreenState extends State<NodesScreen> {
                   onCredentialsNode: _editCredentials,
                   onDevicesNode: _manageDevices,
                 ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                sliver: SliverToBoxAdapter(
-                  child: Text(
-                    NodeDaemonLauncher.isRunning
-                        ? l.nodes_daemonRunning
-                        : l.nodes_daemonHint,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
-                  ),
-                ),
-              ),
             ],
           ),
         );

@@ -1,10 +1,16 @@
 // FRP 端口映射页面
 //
-// 顶部可切换 FRP 提供商（OpenFrp / 自建 frps）：
-// - OpenFrp：Authorization 会话密钥登录，隧道由 API 管理；
-// - 自建 frps：配置服务器地址 + token，隧道保存在本地。
+// 顶部是**横排**的提供商切换条（OpenFrp / 自建 frps / ChmlFrp / SakuraFrp /
+// HayFrp），每家一个独立面板：
+// - 各自登录（凭据分别持久化）、各自管理隧道、各自启动 frpc；
+// - frpc 进程 key 带提供商前缀（见 frpc_manager.dart 的 stopMatching），
+//   因此多家可以同时在线，把不同的 MC 服务器分别映射出去；
+// - 切换条上每家都有绿点（已登录）与运行数徽标（正在跑的隧道数）。
+//
 // 新建隧道可选择实例自动读取 server.properties 的 server-port，
 // 下载 frpc 后一键启动/停止隧道，真正实现端口映射。
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,14 +21,14 @@ import '../l10n/app_localizations.dart';
 import '../models/server_instance.dart';
 import '../services/chmlfrp_provider.dart';
 import '../services/custom_frp_provider.dart';
+import '../services/font_settings.dart';
 import '../services/frp_provider.dart';
 import '../services/frpc_manager.dart';
 import '../services/hayfrp_provider.dart';
-import '../services/ofrp_service.dart';
 import '../services/oauth_callback_server.dart';
+import '../services/ofrp_service.dart';
 import '../services/openfrp_provider.dart';
 import '../services/sakurafrp_provider.dart';
-import '../services/font_settings.dart';
 import '../state/app_state.dart';
 import '../utils/apple_widgets.dart';
 import '../widgets/frp_provider_switcher.dart';
@@ -35,8 +41,146 @@ class FrpScreen extends StatefulWidget {
 }
 
 class _FrpScreenState extends State<FrpScreen> {
+  /// 当前显示的提供商 id（上次停留的那家会持久化到设置里）。
+  String _activeId = FrpProviderKind.openfrp.id;
+
+  /// 已经创建过的提供商面板：切到哪家才去拉哪家的账号与隧道（懒加载）。
+  final Set<String> _activated = {};
+
+  /// 各家的登录状态（面板上报，用于切换条上的绿点）。
+  final Map<String, bool> _loggedIn = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreActive();
+  }
+
+  Future<void> _restoreActive() async {
+    final id = await FrpProviderRegistry.getCurrentId();
+    if (!mounted) return;
+    setState(() {
+      _activeId = id;
+      _activated.add(id);
+    });
+  }
+
+  void _select(String id) {
+    if (id == _activeId) return;
+    setState(() {
+      _activeId = id;
+      _activated.add(id);
+    });
+    unawaited(FrpProviderRegistry.setCurrentId(id));
+  }
+
+  void _reportLoginState(String providerId, bool loggedIn) {
+    if ((_loggedIn[providerId] ?? false) == loggedIn) return;
+    setState(() => _loggedIn[providerId] = loggedIn);
+  }
+
+  /// 每家正在运行的隧道数量（键为提供商 id）。
+  Map<String, int> _runningCounts() {
+    final keys = FrpcManager.instance.runningKeys;
+    return {
+      for (final kind in FrpProviderKind.values)
+        kind.id: keys.where((k) => k.startsWith(kind.processKeyPrefix)).length,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final kinds = FrpProviderKind.values;
+    final index = kinds.indexWhere((k) => k.id == _activeId);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l.frp_title),
+        actions: [
+          // 多家同时运行时提供一键全停（只影响本机 frpc 进程）。
+          ListenableBuilder(
+            listenable: FrpcManager.instance,
+            builder: (context, _) {
+              final running = FrpcManager.instance.runningKeys.length;
+              if (running == 0) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: TextButton.icon(
+                  onPressed: FrpcManager.instance.stopAll,
+                  icon: const Icon(Icons.stop_circle_outlined, size: 18),
+                  label: Text(l.frp_stopAll),
+                ),
+              );
+            },
+          ),
+          const SizedBox(width: 4),
+        ],
+      ),
+      body: Column(
+        children: [
+          // 横排切换条：五家摊平成一列，可横向滚动。
+          ListenableBuilder(
+            listenable: FrpcManager.instance,
+            builder: (context, _) => FrpProviderSwitcher(
+              selectedId: _activeId,
+              onChanged: _select,
+              runningCounts: _runningCounts(),
+              loggedIn: _loggedIn,
+              runningTooltip: l.frp_runningTunnels,
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            // IndexedStack 保留各家面板的状态：切走再切回来不会丢登录态、
+            // 隧道列表与日志选中项，正在跑的 frpc 也不受影响。
+            child: IndexedStack(
+              index: index < 0 ? 0 : index,
+              // 铺满可用空间：否则 StackFit.loose 下初始只有占位 child 时
+              // 尺寸会塌成 0，面板里的 Expanded 也会拿不到有界宽度。
+              sizing: StackFit.expand,
+              children: [
+                for (final kind in kinds)
+                  if (_activated.contains(kind.id))
+                    _ProviderPane(
+                      key: ValueKey('frp-pane-${kind.id}'),
+                      providerId: kind.id,
+                      onLoggedInChanged: (loggedIn) =>
+                          _reportLoginState(kind.id, loggedIn),
+                    )
+                  else
+                    const SizedBox.shrink(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 单个提供商的完整面板：账号卡 + 隧道列表 + 日志。
+///
+/// 每家有独立的 State 与独立的 provider 实例，所以多家可以同时保持登录、
+/// 同时运行各自的 frpc（进程 key 前缀不同，互不干扰）。
+class _ProviderPane extends StatefulWidget {
+  const _ProviderPane({
+    super.key,
+    required this.providerId,
+    this.onLoggedInChanged,
+  });
+
+  /// 提供商 id（[FrpProviderKind.id]）。
+  final String providerId;
+
+  /// 登录状态变化回调（供切换条上的绿点使用）。
+  final ValueChanged<bool>? onLoggedInChanged;
+
+  @override
+  State<_ProviderPane> createState() => _ProviderPaneState();
+}
+
+class _ProviderPaneState extends State<_ProviderPane> {
   late FrpProvider _provider;
-  String _providerId = FrpProviderKind.openfrp.id;
 
   FrpAccountInfo? _account;
   List<FrpTunnel>? _tunnels;
@@ -50,65 +194,56 @@ class _FrpScreenState extends State<FrpScreen> {
   final ScrollController _logScrollController = ScrollController();
 
   @override
+  void initState() {
+    super.initState();
+    _provider = FrpProviderRegistry.create(widget.providerId);
+    _loadAll();
+  }
+
+  @override
   void dispose() {
     _logScrollController.dispose();
     super.dispose();
   }
 
-  @override
-  void initState() {
-    super.initState();
-    _init();
-  }
-
-  Future<void> _init() async {
-    _providerId = await FrpProviderRegistry.getCurrentId();
-    if (!mounted) return;
-    _provider = FrpProviderRegistry.create(_providerId);
-    await _loadAll();
-  }
-
-  Future<void> _switchProvider(String id) async {
-    if (id == _providerId) return;
-    setState(() {
-      _providerId = id;
-      _provider = FrpProviderRegistry.create(id);
-      _account = null;
-      _tunnels = null;
-      _error = null;
-      _loading = true;
-    });
-    await FrpProviderRegistry.setCurrentId(id);
-    await _loadAll();
+  void _reportLogin() {
+    widget.onLoggedInChanged?.call(_account != null);
   }
 
   Future<void> _loadAll() async {
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final account = await _provider.loadAccount();
-      final tunnels = await _provider.listTunnels();
+      if (!mounted) return;
+      // 未登录时不再请求隧道列表（多数厂商会直接返回未认证错误）。
+      final tunnels = account == null
+          ? <FrpTunnel>[]
+          : await _provider.listTunnels();
       if (!mounted) return;
       setState(() {
         _account = account;
         _tunnels = tunnels;
         _loading = false;
       });
+      _reportLogin();
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _error = e.toString();
         _loading = false;
       });
+      _reportLogin();
     }
   }
 
   Future<void> _login() async {
     final l = AppLocalizations.of(context);
     final Map<String, String>? credentials;
-    switch (FrpProviderKind.fromId(_providerId)) {
+    switch (FrpProviderKind.fromId(widget.providerId)) {
       case FrpProviderKind.openfrp:
         credentials = await showAppDialog<Map<String, String>>(
           context,
@@ -174,7 +309,9 @@ class _FrpScreenState extends State<FrpScreen> {
       _account = null;
       _tunnels = null;
       _error = null;
+      _selectedTunnelId = null;
     });
+    _reportLogin();
   }
 
   Future<void> _addTunnel() async {
@@ -258,43 +395,21 @@ class _FrpScreenState extends State<FrpScreen> {
     setState(() => _selectedTunnelId = tunnel.id);
   }
 
+  Future<void> _openRegisterPage() async {
+    final l = AppLocalizations.of(context);
+    final uri = Uri.parse(chmlFrpRegisterUrl);
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l.frp_cannotOpenRegisterPage)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final l = AppLocalizations.of(context);
-    final loggedIn = _account != null;
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(l.frp_title),
-            const SizedBox(width: 12),
-            // 提供商切换
-            FrpProviderSwitcher(
-              providerId: _providerId,
-              onChanged: _switchProvider,
-            ),
-          ],
-        ),
-        actions: [
-          if (loggedIn) ...[
-            IconButton(
-              icon: const Icon(Icons.refresh),
-              tooltip: l.common_refresh,
-              onPressed: _loadAll,
-            ),
-            IconButton(
-              icon: const Icon(Icons.logout),
-              tooltip: l.frp_logout,
-              onPressed: _logout,
-            ),
-          ],
-          const SizedBox(width: 4),
-        ],
-      ),
-      body: _buildBody(theme),
-    );
+    return _buildBody(theme);
   }
 
   Widget _buildBody(ThemeData theme) {
@@ -355,7 +470,7 @@ class _FrpScreenState extends State<FrpScreen> {
             ],
           ),
         ),
-        // OpenFrp OPENAPI 使用条款要求的来源注明（仅 OpenFrp 提供商）。
+        // OpenFrp OPENAPI 使用条款要求的来源注明（仅 OpenFrp 面板）。
         if (_provider is OpenFrpProvider)
           Padding(
             padding: const EdgeInsets.all(8),
@@ -474,7 +589,7 @@ class _FrpScreenState extends State<FrpScreen> {
                   ? l.frp_loginPromptCustom
                   : isChmlFrp
                   ? l.frp_loginPromptChml
-                  : l.frp_loginPromptOpen,
+                  : l.frp_loginPromptOpen(_provider.label),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -512,17 +627,6 @@ class _FrpScreenState extends State<FrpScreen> {
     );
   }
 
-  Future<void> _openRegisterPage() async {
-    final l = AppLocalizations.of(context);
-    final uri = Uri.parse(chmlFrpRegisterUrl);
-    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l.frp_cannotOpenRegisterPage)));
-    }
-  }
-
   Widget _buildUserCard(ThemeData theme) {
     final account = _account;
     final l = AppLocalizations.of(context);
@@ -532,7 +636,7 @@ class _FrpScreenState extends State<FrpScreen> {
       child: Card(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -583,6 +687,20 @@ class _FrpScreenState extends State<FrpScreen> {
                         ),
                       ),
                     ),
+                  const SizedBox(width: 4),
+                  // 刷新 / 登出只作用于本家：其它家的隧道继续跑。
+                  IconButton(
+                    tooltip: l.common_refresh,
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.refresh, size: 18),
+                    onPressed: _loadAll,
+                  ),
+                  IconButton(
+                    tooltip: l.frp_logout,
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.logout, size: 18),
+                    onPressed: _logout,
+                  ),
                 ],
               ),
               const SizedBox(height: 12),

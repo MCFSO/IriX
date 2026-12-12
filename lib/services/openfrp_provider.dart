@@ -64,7 +64,12 @@ class OpenFrpProvider extends FrpProvider {
   );
 
   @override
-  Future<void> logout() => _api.clearAuth();
+  @override
+  Future<void> logout() async {
+    // 只停 OpenFrp 自己的 frpc；其它提供商的隧道继续跑。
+    await FrpcManager.instance.stopMatching(processKeyPrefix);
+    await _api.clearAuth();
+  }
 
   @override
   Future<List<FrpTunnel>> listTunnels() async {

@@ -143,7 +143,7 @@ flowchart TB
     ext_nya_globalslb_net["nya.globalslb.net"]
     ext_update_mcfso_org["update.mcfso.org"]
   end
-  l10n["AppLocalizations<br/>en / zh · 1607 keys<br/>（gen-l10n 生成）"]
+  l10n["AppLocalizations<br/>en / zh · 1629 keys<br/>（gen-l10n 生成）"]
   svc_adb_bridge -->|stdin/stdout| proc_child
   svc_ai -->|FFI| rust2_http_client
   svc_ai -->|SQL| store_sqlite
@@ -281,8 +281,8 @@ flowchart TB
 | --- | --- |
 | 语言 | en / zh |
 | 模板 | `app_zh.arb` |
-| 文案 key 总数 | 1607 |
-| 代码引用到的 key | 1578 |
+| 文案 key 总数 | 1629 |
+| 代码引用到的 key | 1600 |
 | 暂未被引用 | 29（`dart tool/l10n_check.dart unused` 可列出） |
 | 一致性校验 | `dart tool/l10n_check.dart`（CI 步骤） |
 

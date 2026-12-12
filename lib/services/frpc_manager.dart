@@ -1,10 +1,12 @@
 // frpc 本地进程管理器
 //
-// 负责下载 OpenFrp 官方 frpc（按平台选择 Windows zip / Linux、macOS tar.gz），
-// 支持两种启动方式：
+// 负责按平台下载各家的 frpc 变体（flavor），支持三种启动方式：
 // - 简易启动：`frpc -u <token> -p <隧道ID>`（OpenFrp 专属）；
-// - 配置启动：`frpc -c <config.toml>`（自建 frps 等通用场景）。
-// 进程与输出缓冲均为全局状态（单例 + ChangeNotifier），
+// - SakuraFrp：`frpc -f <访问密钥>:<隧道ID>`；
+// - 配置启动：`frpc -c/--config <config>`（自建 frps / ChmlFrp / HayFrp 等）。
+//
+// 进程与输出缓冲均为全局状态（单例 + ChangeNotifier），按隧道 key 分开管理：
+// 多家提供商可以同时运行（key 前缀不同，见 [stopMatching]），
 // 切换页面不会中断已启动的隧道。
 
 import 'dart:async';
@@ -34,7 +36,12 @@ class FrpcManager extends ChangeNotifier {
 
   /// flavor -> frpc 可执行文件路径。
   final Map<String, String> _frpcPaths = {};
-  bool _downloading = false;
+
+  /// flavor -> 正在进行的下载任务。
+  ///
+  /// 多家提供商可以同时启动隧道：同一个 frpc 变体只下载一次（后到的调用等待
+  /// 同一个 Future），不同变体各自并行下载，不再用全局布尔门禁把后来的启动丢掉。
+  final Map<String, Future<String>> _pendingDownloads = {};
 
   /// 按隧道 key（如 'ofrp-123' / 'custom-my'）记录的运行进程。
   final Map<String, Process> _processes = {};
@@ -42,8 +49,8 @@ class FrpcManager extends ChangeNotifier {
   /// 按隧道 key 记录的输出缓冲（stdout+stderr）。
   final Map<String, String> _outputs = {};
 
-  /// 是否正在下载 frpc。
-  bool get downloading => _downloading;
+  /// 是否正在下载 frpc（任一变体）。
+  bool get downloading => _pendingDownloads.isNotEmpty;
 
   /// 指定隧道是否在运行。
   bool isRunning(String key) => _processes.containsKey(key);
@@ -125,11 +132,27 @@ class FrpcManager extends ChangeNotifier {
   String get _binaryName => Platform.isWindows ? 'frpc.exe' : 'frpc';
 
   /// 确保指定 flavor 的 frpc 可执行文件存在，不存在时下载。
-  Future<String> ensureFrpc([String flavor = 'openfrp']) async {
+  ///
+  /// 并发安全：同一 flavor 只下载一次，其它调用等待同一个 Future；
+  /// 不同 flavor 并行下载（多提供商同时启动互不阻塞）。
+  Future<String> ensureFrpc([String flavor = 'openfrp']) {
     final cached = _frpcPaths[flavor];
     if (cached != null && File(cached).existsSync()) {
-      return cached;
+      return Future.value(cached);
     }
+    final pending = _pendingDownloads[flavor];
+    if (pending != null) return pending;
+    final task = _ensureFrpcUncached(flavor);
+    _pendingDownloads[flavor] = task;
+    notifyListeners();
+    return task.whenComplete(() {
+      _pendingDownloads.remove(flavor);
+      notifyListeners();
+    });
+  }
+
+  /// 真正执行“查找 / 下载”的实体（由 [ensureFrpc] 按 flavor 去重后调用）。
+  Future<String> _ensureFrpcUncached(String flavor) async {
     final frpcRoot = await AppPaths.instance.frpcRoot();
     final frpcDir = Directory(
       p.join(frpcRoot, switch (flavor) {
@@ -145,24 +168,17 @@ class FrpcManager extends ChangeNotifier {
       return exe.path;
     }
 
-    _downloading = true;
-    notifyListeners();
-    try {
-      if (flavor == 'chmlfrp') {
-        await _downloadChmlFrpc(frpcDir, exe);
-      } else if (flavor == 'sakurafrp') {
-        await _downloadSakuraFrpc(frpcDir, exe);
-      } else if (flavor == 'standard') {
-        await _downloadFatedierFrpc(frpcDir, exe);
-      } else {
-        await _downloadOpenFrpFrpc(frpcDir, exe);
-      }
-      _frpcPaths[flavor] = exe.path;
-      return exe.path;
-    } finally {
-      _downloading = false;
-      notifyListeners();
+    if (flavor == 'chmlfrp') {
+      await _downloadChmlFrpc(frpcDir, exe);
+    } else if (flavor == 'sakurafrp') {
+      await _downloadSakuraFrpc(frpcDir, exe);
+    } else if (flavor == 'standard') {
+      await _downloadFatedierFrpc(frpcDir, exe);
+    } else {
+      await _downloadOpenFrpFrpc(frpcDir, exe);
     }
+    _frpcPaths[flavor] = exe.path;
+    return exe.path;
   }
 
   /// 下载 OpenFrp 官方 frpc（zip/tar.gz）。
@@ -534,8 +550,9 @@ class FrpcManager extends ChangeNotifier {
     Future<Process> Function(String frpcPath) starter,
   ) async {
     if (_processes.containsKey(key)) return;
+    // ensureFrpc 内部已按 flavor 去重并等待下载完成，
+    // 这里不再用全局下载标志把并行的第二家提供商启动请求丢掉。
     final path = await ensureFrpc(flavor);
-    if (_downloading) return;
     final process = await starter(path);
     _processes[key] = process;
     _outputs[key] = '';
@@ -587,6 +604,21 @@ class FrpcManager extends ChangeNotifier {
     final process = _processes.remove(key);
     if (process == null) return;
     process.kill(ProcessSignal.sigkill);
+    notifyListeners();
+  }
+
+  /// 停止所有 key 以 [keyPrefix] 开头的隧道（如 `'chmlfrp-'`）。
+  ///
+  /// 退出某家提供商的登录时只停这一家的 frpc：多家提供商可以同时在跑，
+  /// 不能像以前那样一家登出就把所有家的隧道全部杀掉。
+  Future<void> stopMatching(String keyPrefix) async {
+    final matched = _processes.keys
+        .where((key) => key.startsWith(keyPrefix))
+        .toList();
+    if (matched.isEmpty) return;
+    for (final key in matched) {
+      _processes.remove(key)?.kill(ProcessSignal.sigkill);
+    }
     notifyListeners();
   }
 

@@ -1264,8 +1264,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'After logging into your ChmlFrp account, you can create port mappings (tunnels) for your server,\nand start frpc with one click in IriX for intranet penetration';
 
   @override
-  String get frp_loginPromptOpen =>
-      'After logging into OpenFrp, you can create port mappings (tunnels) for your server,\nand start frpc with one click in IriX for intranet penetration';
+  String frp_loginPromptOpen(String provider) {
+    return 'After logging into $provider, you can create port mappings (tunnels) for your server,\nand start frpc with one click in IriX for intranet penetration';
+  }
 
   @override
   String get frp_configFrps => 'Configure frps';
@@ -1306,6 +1307,91 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get frp_stop => 'Stop';
+
+  @override
+  String get frp_stopAll => 'Stop all frpc';
+
+  @override
+  String frp_runningTunnels(int count) {
+    return '$count tunnels running';
+  }
+
+  @override
+  String get about_title => 'About';
+
+  @override
+  String get about_tagline => 'Minecraft server management tool';
+
+  @override
+  String about_version(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String about_build(String build) {
+    return 'Build $build';
+  }
+
+  @override
+  String get about_runtimeTitle => 'Runtime';
+
+  @override
+  String get about_checkUpdate => 'Check for updates';
+
+  @override
+  String get about_checking => 'Checking…';
+
+  @override
+  String about_upToDate(String version) {
+    return 'You\'re on the latest version ($version)';
+  }
+
+  @override
+  String get about_openLicenses => 'Open-source licenses';
+
+  @override
+  String get about_projectHome => 'Project home';
+
+  @override
+  String get about_feedback => 'Report an issue';
+
+  @override
+  String get about_openFailed =>
+      'Could not open the link; check your default browser';
+
+  @override
+  String get about_creditsTitle => 'Credits';
+
+  @override
+  String get about_creditsIntro =>
+      'IriX stands on these open-source projects and third-party services — thanks to their authors.';
+
+  @override
+  String get about_creditsUi => 'UI & runtime';
+
+  @override
+  String get about_creditsRust => 'Rust dependencies';
+
+  @override
+  String get about_creditsTunnel => 'Multiplayer & tunneling';
+
+  @override
+  String get about_creditsServices => 'Third-party services & APIs';
+
+  @override
+  String get about_creditsDesign => 'Design references';
+
+  @override
+  String get about_creditsFonts => 'Bundled fonts';
+
+  @override
+  String get about_servicesNotice =>
+      'Third-party services are operated by their providers; accounts, terms and data belong to them. IriX only calls their public APIs.';
+
+  @override
+  String about_copyright(String year) {
+    return '© $year IriX contributors · Not affiliated with Mojang or Microsoft';
+  }
 
   @override
   String get frp_encrypt => 'Encrypt';
@@ -4448,13 +4534,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get nodes_emptyHint =>
       'MCSM: connect to MCSManager panel\nNode: local Go-language node (node/ directory)';
-
-  @override
-  String get nodes_daemonRunning => 'Local node daemon is running';
-
-  @override
-  String get nodes_daemonHint =>
-      'Tip: Node-type nodes require running the irix-node service built from the node/ directory first';
 
   @override
   String hangar_installedToNode(String nodeName) {

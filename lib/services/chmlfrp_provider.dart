@@ -214,7 +214,7 @@ class ChmlFrpProvider extends FrpProvider {
 
   @override
   Future<void> logout() async {
-    await FrpcManager.instance.stopAll();
+    await FrpcManager.instance.stopMatching(processKeyPrefix);
     await DatabaseManager.instance.setSetting(_keyAccessToken, '');
     await DatabaseManager.instance.setSetting(_keyRefreshToken, '');
     await DatabaseManager.instance.setSetting(_keyExpiresAt, '');

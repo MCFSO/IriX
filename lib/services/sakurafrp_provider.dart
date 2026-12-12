@@ -130,7 +130,7 @@ class SakuraFrpProvider extends FrpProvider {
 
   @override
   Future<void> logout() async {
-    await FrpcManager.instance.stopAll();
+    await FrpcManager.instance.stopMatching(processKeyPrefix);
     await DatabaseManager.instance.setSetting(_keyToken, '');
   }
 

@@ -1,163 +1,162 @@
-// FRP 提供商切换胶囊布局测试：
-// 1. 鼠标悬浮高亮必须铺满整块圆角背景（InkWell 的区域 == Material 胶囊区域）；
-// 2. 左右内边距区域也能点亮高亮、也能点击展开菜单；
-// 3. 高亮不会溢出胶囊之外。
+// FRP 提供商横排切换条测试：
+// 1. 五家提供商横向排成一排（同一行、从左到右），不再是下拉框；
+// 2. 点击任意一家都会回调该家的 id；
+// 3. 选中项与未选中项背景色不同（一眼看出当前面板属于谁）；
+// 4. 运行数徽标只在该家真有隧道在跑时出现，登录绿点跟随登录状态；
+// 5. 各家的 frpc 进程 key 前缀互不重叠 —— 这是「多家 FRP 同时映射」的前提。
 
-import 'dart:ui' as ui;
-
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:irix/services/chmlfrp_provider.dart';
+import 'package:irix/services/custom_frp_provider.dart';
 import 'package:irix/services/frp_provider.dart';
+import 'package:irix/services/hayfrp_provider.dart';
+import 'package:irix/services/openfrp_provider.dart';
+import 'package:irix/services/sakurafrp_provider.dart';
 import 'package:irix/widgets/frp_provider_switcher.dart';
 
 void main() {
-  final boundaryKey = GlobalKey();
-
-  /// 读取整屏渲染结果中某个全局坐标处的像素颜色。
-  ///
-  /// `toImage` 要走引擎的光栅线程，必须放在 [WidgetTester.runAsync] 里，
-  /// 否则在 widget test 的伪异步时钟下永远不会完成。
-  Future<Color> pixelAt(WidgetTester tester, Offset position) async {
-    Color? color;
-    await tester.runAsync(() async {
-      final boundary =
-          boundaryKey.currentContext!.findRenderObject()!
-              as RenderRepaintBoundary;
-      final image = await boundary.toImage(pixelRatio: 1.0);
-      try {
-        final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-        final bytes = data!.buffer.asUint8List(
-          data.offsetInBytes,
-          data.lengthInBytes,
-        );
-        final i = (position.dy.round() * image.width + position.dx.round()) * 4;
-        color = Color.fromARGB(
-          bytes[i + 3],
-          bytes[i],
-          bytes[i + 1],
-          bytes[i + 2],
-        );
-      } finally {
-        image.dispose();
-      }
-    });
-    return color!;
-  }
-
-  /// 渲染仅含提供商切换栏的 AppBar，返回胶囊矩形。
-  Future<Rect> pumpSwitcher(
+  /// 渲染切换条（宽视口，五家一次全部可见）。
+  Future<void> pumpSwitcher(
     WidgetTester tester, {
+    String selectedId = 'openfrp',
     ValueChanged<String>? onChanged,
+    Map<String, int> runningCounts = const {},
+    Map<String, bool> loggedIn = const {},
   }) async {
-    tester.view.physicalSize = const Size(800, 600);
+    tester.view.physicalSize = const Size(1400, 400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
-      RepaintBoundary(
-        key: boundaryKey,
-        child: MaterialApp(
-          theme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
-          home: Scaffold(
-            appBar: AppBar(
-              title: FrpProviderSwitcher(
-                providerId: FrpProviderKind.openfrp.id,
-                onChanged: onChanged ?? (_) {},
-              ),
+      MaterialApp(
+        theme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: FrpProviderSwitcher(
+              selectedId: selectedId,
+              onChanged: onChanged ?? (_) {},
+              runningCounts: runningCounts,
+              loggedIn: loggedIn,
+              runningTooltip: (count) => '$count 条隧道运行中',
             ),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    return tester.getRect(find.byType(FrpProviderSwitcher));
   }
 
-  /// 悬浮/点击区域（InkWell）与背景（Material 胶囊）必须完全重合。
-  testWidgets('悬浮高亮区域与圆角背景完全重合', (tester) async {
+  Finder tab(String id) => find.byKey(ValueKey('frp-tab-$id'));
+
+  testWidgets('五家提供商横向排成一排', (tester) async {
     await pumpSwitcher(tester);
 
-    final pillFinder = find.descendant(
-      of: find.byType(FrpProviderSwitcher),
-      matching: find.byType(Material),
-    );
-    expect(pillFinder, findsOneWidget);
-    final inkWellFinder = find.descendant(
-      of: pillFinder,
-      matching: find.byType(InkWell),
-    );
-    expect(inkWellFinder, findsOneWidget);
+    final rects = <Rect>[];
+    for (final kind in FrpProviderKind.values) {
+      expect(tab(kind.id), findsOneWidget, reason: '${kind.label} 应出现在切换条里');
+      rects.add(tester.getRect(tab(kind.id)));
+    }
 
-    final pillSize = tester.getSize(pillFinder);
-    final inkSize = tester.getSize(inkWellFinder);
-    // 修复前内边距套在 DropdownButton 外层，高亮区域比胶囊左右各窄 10。
-    expect(inkSize.width, pillSize.width);
-    expect(inkSize.height, pillSize.height);
-    expect(tester.getTopLeft(inkWellFinder), tester.getTopLeft(pillFinder));
-
-    const radius = Radius.circular(FrpProviderSwitcher.radius);
-    expect(
-      tester.widget<Material>(pillFinder).borderRadius,
-      const BorderRadius.all(radius),
-    );
-    expect(
-      tester.widget<InkWell>(inkWellFinder).borderRadius,
-      const BorderRadius.all(radius),
-    );
+    // 同一行：垂直中心一致。
+    for (final rect in rects) {
+      expect(rect.center.dy, closeTo(rects.first.center.dy, 0.5));
+    }
+    // 从左到右依次排开，互不重叠。
+    for (var i = 1; i < rects.length; i++) {
+      expect(
+        rects[i].left,
+        greaterThan(rects[i - 1].right),
+        reason: '${FrpProviderKind.values[i].label} 应在上一家右侧',
+      );
+    }
   });
 
-  testWidgets('鼠标悬浮时高亮铺满整块胶囊（含左右内边距）', (tester) async {
-    final pill = await pumpSwitcher(tester);
-
-    // 采样点：左右内边距内各一点（距边缘 3px、垂直居中），以及胶囊外一点。
-    final leftProbe = Offset(pill.left + 3, pill.center.dy);
-    final rightProbe = Offset(pill.right - 3, pill.center.dy);
-    final outsideProbe = Offset(pill.left - 4, pill.center.dy);
-
-    final leftBefore = await pixelAt(tester, leftProbe);
-    final rightBefore = await pixelAt(tester, rightProbe);
-    final outsideBefore = await pixelAt(tester, outsideProbe);
-
-    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await gesture.addPointer(location: Offset.zero);
-    addTearDown(gesture.removePointer);
-    await gesture.moveTo(pill.center);
-    await tester.pumpAndSettle();
-
-    final leftAfter = await pixelAt(tester, leftProbe);
-    final rightAfter = await pixelAt(tester, rightProbe);
-    final outsideAfter = await pixelAt(tester, outsideProbe);
-
-    // 左右内边距区域被悬浮高亮点亮（修复前这两处保持背景色不变）。
-    expect(
-      leftAfter.computeLuminance(),
-      greaterThan(leftBefore.computeLuminance()),
-      reason: '左内边距区域应被悬浮高亮覆盖',
-    );
-    expect(
-      rightAfter.computeLuminance(),
-      greaterThan(rightBefore.computeLuminance()),
-      reason: '右内边距区域应被悬浮高亮覆盖',
-    );
-    // 高亮被圆角裁剪，不会溢到胶囊外。
-    expect(outsideAfter, outsideBefore);
-  });
-
-  testWidgets('点击胶囊内边距区域也能展开菜单并回调', (tester) async {
+  testWidgets('点击任意一家都会回调对应 id', (tester) async {
     String? picked;
-    final pill = await pumpSwitcher(tester, onChanged: (v) => picked = v);
+    await pumpSwitcher(tester, onChanged: (value) => picked = value);
 
-    await tester.tapAt(Offset(pill.left + 3, pill.center.dy));
+    await tester.tap(tab('sakurafrp'));
     await tester.pumpAndSettle();
+    expect(picked, 'sakurafrp');
 
-    final item = find.text(FrpProviderKind.custom.label);
-    expect(item, findsOneWidget, reason: '菜单应已展开');
-
-    await tester.tap(item);
+    await tester.tap(tab('hayfrp'));
     await tester.pumpAndSettle();
-    expect(picked, FrpProviderKind.custom.id);
+    expect(picked, 'hayfrp');
+  });
+
+  testWidgets('选中项与未选中项的背景色不同', (tester) async {
+    await pumpSwitcher(tester, selectedId: 'chmlfrp');
+
+    Color backgroundOf(String id) => tester
+        .widget<Material>(
+          find.descendant(of: tab(id), matching: find.byType(Material)),
+        )
+        .color!;
+
+    expect(backgroundOf('chmlfrp'), isNot(backgroundOf('openfrp')));
+
+    await pumpSwitcher(tester, selectedId: 'openfrp');
+    expect(backgroundOf('openfrp'), isNot(backgroundOf('chmlfrp')));
+  });
+
+  testWidgets('运行数徽标只在该家有运行隧道时出现', (tester) async {
+    await pumpSwitcher(
+      tester,
+      runningCounts: const {'openfrp': 2, 'hayfrp': 1},
+    );
+
+    expect(find.byKey(const ValueKey('frp-tab-badge-openfrp')), findsOneWidget);
+    expect(find.byKey(const ValueKey('frp-tab-badge-hayfrp')), findsOneWidget);
+    expect(find.byKey(const ValueKey('frp-tab-badge-chmlfrp')), findsNothing);
+    expect(find.byKey(const ValueKey('frp-tab-badge-sakurafrp')), findsNothing);
+    // 数字就是该家正在跑的隧道条数。
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('frp-tab-badge-openfrp')),
+        matching: find.text('2'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('登录状态点颜色跟随登录状态', (tester) async {
+    await pumpSwitcher(tester, loggedIn: const {'openfrp': true});
+
+    Color dotOf(String id) {
+      final container = tester.widget<Container>(
+        find.byKey(ValueKey('frp-tab-status-$id')),
+      );
+      return (container.decoration! as BoxDecoration).color!;
+    }
+
+    expect(dotOf('openfrp'), Colors.greenAccent);
+    expect(dotOf('hayfrp'), isNot(Colors.greenAccent));
+  });
+
+  test('各家的 frpc 进程 key 前缀互不重叠', () {
+    final providers = <FrpProvider>[
+      OpenFrpProvider(),
+      CustomFrpProvider(),
+      ChmlFrpProvider(),
+      SakuraFrpProvider(),
+      HayFrpProvider(),
+    ];
+
+    final prefixes = <String>{};
+    for (final provider in providers) {
+      final kind = FrpProviderKind.fromId(provider.id);
+      expect(provider.processKeyPrefix, kind.processKeyPrefix);
+      expect(provider.tunnelKey('42'), '${kind.processKeyPrefix}42');
+      prefixes.add(kind.processKeyPrefix);
+    }
+
+    // 五家前缀各不相同 ⇒ 五家的 frpc 进程与配置文件名不会互相覆盖，
+    // 可以同时映射不同服务器。
+    expect(prefixes.length, FrpProviderKind.values.length);
+    expect(prefixes.contains('ofrp-'), isTrue);
+    expect(prefixes.contains('custom-'), isTrue);
   });
 }

@@ -2314,8 +2314,8 @@ abstract class AppLocalizations {
   /// frp_loginPromptOpen
   ///
   /// In zh, this message translates to:
-  /// **'登录 OpenFrp 后可为服务器创建端口映射（隧道），\n并在 IriX 内一键启动 frpc 实现内网穿透。'**
-  String get frp_loginPromptOpen;
+  /// **'登录 {provider} 后可为服务器创建端口映射（隧道），\n并在 IriX 内一键启动 frpc 实现内网穿透。'**
+  String frp_loginPromptOpen(String provider);
 
   /// frp_configFrps
   ///
@@ -2394,6 +2394,150 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'停止'**
   String get frp_stop;
+
+  /// frp_stopAll
+  ///
+  /// In zh, this message translates to:
+  /// **'全部停止 frpc'**
+  String get frp_stopAll;
+
+  /// frp_runningTunnels
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 条隧道运行中'**
+  String frp_runningTunnels(int count);
+
+  /// about_title
+  ///
+  /// In zh, this message translates to:
+  /// **'关于'**
+  String get about_title;
+
+  /// about_tagline
+  ///
+  /// In zh, this message translates to:
+  /// **'Minecraft 服务器管理工具'**
+  String get about_tagline;
+
+  /// about_version
+  ///
+  /// In zh, this message translates to:
+  /// **'版本 {version}'**
+  String about_version(String version);
+
+  /// about_build
+  ///
+  /// In zh, this message translates to:
+  /// **'构建号 {build}'**
+  String about_build(String build);
+
+  /// about_runtimeTitle
+  ///
+  /// In zh, this message translates to:
+  /// **'运行环境'**
+  String get about_runtimeTitle;
+
+  /// about_checkUpdate
+  ///
+  /// In zh, this message translates to:
+  /// **'检查更新'**
+  String get about_checkUpdate;
+
+  /// about_checking
+  ///
+  /// In zh, this message translates to:
+  /// **'正在检查…'**
+  String get about_checking;
+
+  /// about_upToDate
+  ///
+  /// In zh, this message translates to:
+  /// **'已是最新版本（{version}）'**
+  String about_upToDate(String version);
+
+  /// about_openLicenses
+  ///
+  /// In zh, this message translates to:
+  /// **'开源许可'**
+  String get about_openLicenses;
+
+  /// about_projectHome
+  ///
+  /// In zh, this message translates to:
+  /// **'项目主页'**
+  String get about_projectHome;
+
+  /// about_feedback
+  ///
+  /// In zh, this message translates to:
+  /// **'问题反馈'**
+  String get about_feedback;
+
+  /// about_openFailed
+  ///
+  /// In zh, this message translates to:
+  /// **'无法打开链接，请检查系统默认浏览器'**
+  String get about_openFailed;
+
+  /// about_creditsTitle
+  ///
+  /// In zh, this message translates to:
+  /// **'鸣谢'**
+  String get about_creditsTitle;
+
+  /// about_creditsIntro
+  ///
+  /// In zh, this message translates to:
+  /// **'IriX 站在这些开源项目与第三方服务之上，感谢作者们的付出。'**
+  String get about_creditsIntro;
+
+  /// about_creditsUi
+  ///
+  /// In zh, this message translates to:
+  /// **'界面与运行时'**
+  String get about_creditsUi;
+
+  /// about_creditsRust
+  ///
+  /// In zh, this message translates to:
+  /// **'Rust 底层依赖'**
+  String get about_creditsRust;
+
+  /// about_creditsTunnel
+  ///
+  /// In zh, this message translates to:
+  /// **'联机与内网穿透'**
+  String get about_creditsTunnel;
+
+  /// about_creditsServices
+  ///
+  /// In zh, this message translates to:
+  /// **'第三方服务与 API'**
+  String get about_creditsServices;
+
+  /// about_creditsDesign
+  ///
+  /// In zh, this message translates to:
+  /// **'设计参考'**
+  String get about_creditsDesign;
+
+  /// about_creditsFonts
+  ///
+  /// In zh, this message translates to:
+  /// **'内置字体'**
+  String get about_creditsFonts;
+
+  /// about_servicesNotice
+  ///
+  /// In zh, this message translates to:
+  /// **'第三方服务由其提供商独立运营，账号、服务条款与数据归各自所有；IriX 仅调用其公开 API。'**
+  String get about_servicesNotice;
+
+  /// about_copyright
+  ///
+  /// In zh, this message translates to:
+  /// **'© {year} IriX contributors · 本项目与 Mojang / Microsoft 无关'**
+  String about_copyright(String year);
 
   /// frp_encrypt
   ///
@@ -7768,18 +7912,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'MCSM：连接 MCSManager 面板\nNode：本地 Go 语言节点（node/ 目录）'**
   String get nodes_emptyHint;
-
-  /// nodes_daemonRunning
-  ///
-  /// In zh, this message translates to:
-  /// **'本地节点守护进程正在运行'**
-  String get nodes_daemonRunning;
-
-  /// nodes_daemonHint
-  ///
-  /// In zh, this message translates to:
-  /// **'提示：Node 类型节点需要先运行 node/ 目录构建的 irix-node 服务'**
-  String get nodes_daemonHint;
 
   /// No description provided for @hangar_installedToNode.
   ///
