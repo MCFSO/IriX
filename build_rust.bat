@@ -29,6 +29,7 @@ copy /Y target\release\xmc_devlog.dll ..\windows\runner\
 copy /Y target\release\xmc_plugin_host.dll ..\windows\runner\
 copy /Y target\release\xmc_device_auth.dll ..\windows\runner\
 copy /Y target\release\xmc_time.dll ..\windows\runner\
+copy /Y target\release\xmc_perf_monitor.dll ..\windows\runner\
 copy /Y target\release\xmc_backup.dll ..\
 copy /Y target\release\xmc_downloader.dll ..\
 copy /Y target\release\xmc_file_ops.dll ..\
@@ -42,6 +43,7 @@ copy /Y target\release\xmc_devlog.dll ..\
 copy /Y target\release\xmc_plugin_host.dll ..\
 copy /Y target\release\xmc_device_auth.dll ..\
 copy /Y target\release\xmc_time.dll ..\
+copy /Y target\release\xmc_perf_monitor.dll ..\
 
 echo Done! DLLs copied to windows\runner\
 pause

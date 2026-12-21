@@ -106,8 +106,7 @@ class AppPaths {
   /// `<root>/terracotta/logs/`（导出的联机核心日志 ZIP）、
   /// `<root>/terracotta/temp/`（联机核心握手用的临时端口文件）。
   /// 见 `lib/services/terracotta/` 与 docs/terracotta-multiplayer.md。
-  Future<String> terracottaRoot() async =>
-      p.join(await root(), 'terracotta');
+  Future<String> terracottaRoot() async => p.join(await root(), 'terracotta');
 
   /// 联机核心导出的日志归档目录。
   Future<String> terracottaLogsDir() async =>
@@ -123,6 +122,17 @@ class AppPaths {
   /// 其他平台为 0600 权限的 `device_key.json`；换机器/换账户后该目录内的密钥
   /// 无法解密，客户端会提示重新绑定设备（见 docs/device-binding.md §10.1）。
   Future<String> deviceKeysDir() async => p.join(await root(), 'device_keys');
+
+  /// 性能监测器根目录（每个实例一个子目录，保存标准 `.jfr` 记录）。
+  Future<String> performanceRoot() async => p.join(await root(), 'performance');
+
+  /// 指定实例的性能记录目录。
+  ///
+  /// 与备份仓库相同，实例 id 只允许安全字符，避免任何路径分隔符进入目录路径。
+  Future<String> instancePerformanceDir(String instanceId) async {
+    final safe = instanceId.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    return p.join(await performanceRoot(), safe);
+  }
 
   /// 时间系统状态目录（`xmc_time` 保存上次同步偏移/漂移认知，供热启动 holdover）。
   Future<String> clockStateDir() async => p.join(await root(), 'clock');

@@ -21,6 +21,7 @@ import '../services/java/java_service.dart';
 import '../services/jvm/memory_allocator.dart';
 import '../services/log_persistence.dart';
 import '../services/log_tailer.dart';
+import '../services/performance_monitor/performance_monitor_settings.dart';
 import '../services/system_memory.dart';
 import '../state/app_state.dart';
 import '../utils/ansi_color.dart';
@@ -31,6 +32,7 @@ import 'config_editor_screen.dart';
 import 'file_manager_screen.dart';
 import 'instance_backup_tab.dart';
 import 'instance_multiplayer_tab.dart';
+import 'instance_performance_tab.dart';
 import 'plugins_tab.dart';
 
 /// 实例详情页。
@@ -103,6 +105,7 @@ class _InstanceDetailScreenState extends State<InstanceDetailScreen> {
     _subscribeLogs();
     _appState.addListener(_onAppStateChanged);
     _probeDocker();
+    unawaited(PerformanceMonitorSettings.instance.ensureLoaded());
   }
 
   /// 探测本机 Docker 可用性（AppState 缓存了探测结果）。
@@ -270,150 +273,180 @@ class _InstanceDetailScreenState extends State<InstanceDetailScreen> {
 
     // 「容器」Tab 始终展示：本机无 Docker 时面板呈现不可用状态与检测按钮，
     // 避免用户完全看不到容器管理入口。
-    return DefaultTabController(
-      length: 7,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(instance.name),
-          actions: [
-            if (adopted)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Tooltip(
-                  message: l.instanceDetail_adoptedTooltip,
-                  child: Chip(
-                    avatar: const Icon(Icons.link, size: 16),
-                    label: Text(l.instanceDetail_adopted),
-                    visualDensity: VisualDensity.compact,
+    return ListenableBuilder(
+      listenable: PerformanceMonitorSettings.instance,
+      builder: (context, _) {
+        final showPerformance = PerformanceMonitorSettings.instance.enabled;
+        final processPid = state.managerFor(widget.instanceId)?.pid;
+        return DefaultTabController(
+          length: showPerformance ? 9 : 8,
+          child: Scaffold(
+            appBar: AppBar(
+              title: Text(instance.name),
+              actions: [
+                if (adopted)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Tooltip(
+                      message: l.instanceDetail_adoptedTooltip,
+                      child: Chip(
+                        avatar: const Icon(Icons.link, size: 16),
+                        label: Text(l.instanceDetail_adopted),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ),
                   ),
+                IconButton(
+                  icon: const Icon(Icons.smart_toy_outlined),
+                  isSelected: _showAi,
+                  tooltip: _showAi
+                      ? l.instanceDetail_closeAi
+                      : l.instanceDetail_openAi,
+                  onPressed: () => setState(() => _showAi = !_showAi),
                 ),
-              ),
-            IconButton(
-              icon: const Icon(Icons.smart_toy_outlined),
-              isSelected: _showAi,
-              tooltip: _showAi
-                  ? l.instanceDetail_closeAi
-                  : l.instanceDetail_openAi,
-              onPressed: () => setState(() => _showAi = !_showAi),
-            ),
-            const SizedBox(width: 4),
-          ],
-          bottom: TabBar(
-            isScrollable: true,
-            tabs: [
-              Tab(
-                icon: const Icon(Icons.dashboard),
-                text: l.instanceDetail_tabOverview,
-              ),
-              Tab(
-                icon: const Icon(Icons.description),
-                text: l.instanceDetail_tabConfig,
-              ),
-              Tab(
-                icon: const Icon(Icons.extension),
-                text: l.instanceDetail_tabPlugins,
-              ),
-              Tab(
-                icon: const Icon(Icons.folder),
-                text: l.instanceDetail_tabFiles,
-              ),
-              Tab(
-                icon: const Icon(Icons.backup),
-                text: l.instanceDetail_tabBackup,
-              ),
-              // 联机（陶瓦联机 Terracotta）：见 instance_multiplayer_tab.dart
-              Tab(
-                icon: const Icon(Icons.wifi_tethering),
-                text: l.multiplayer_tabTitle,
-              ),
-              Tab(
-                icon: const Icon(Icons.settings),
-                text: l.instanceDetail_tabSettings,
-              ),
-              Tab(
-                icon: const Icon(Icons.inventory_2),
-                text: l.container_tabContainers,
-              ),
-            ],
-          ),
-        ),
-        body: Row(
-          children: [
-            Expanded(
-              child: TabBarView(
-                children: [
-                  // Tab 1: 总览 — 日志控制台 + 生命周期控制
-                  Selector<AppState, InstanceStatus>(
-                    selector: (_, s) => s.instances
-                        .firstWhere(
-                          (e) => e.id == widget.instanceId,
-                          orElse: () => instance,
-                        )
-                        .status,
-                    builder: (context, status, _) {
-                      return Row(
-                        children: [
-                          // 左侧：日志 + 命令输入
-                          Expanded(flex: 3, child: _buildLogPanel(adopted)),
-                          const VerticalDivider(width: 1),
-                          // 右侧：生命周期控制
-                          Expanded(
-                            flex: 1,
-                            child: _buildControlPanel(status, adopted),
-                          ),
-                        ],
-                      );
-                    },
+                const SizedBox(width: 4),
+              ],
+              bottom: TabBar(
+                isScrollable: true,
+                tabs: [
+                  Tab(
+                    icon: const Icon(Icons.dashboard),
+                    text: l.instanceDetail_tabOverview,
                   ),
-                  // Tab 2: 配置 — 配置文件编辑器
-                  ConfigEditorScreen(rootPath: instance.rootPath),
-                  // Tab 3: 插件/Mod — 卡片网格
-                  PluginsTab(rootPath: instance.rootPath),
-                  // Tab 4: 文件管理
-                  FileManagerScreen(rootPath: instance.rootPath),
-                  // Tab 5: 备份 — 全量备份 / 增量备份（Rust 实现，见 instance_backup_tab.dart）
-                  InstanceBackupTab(
-                    rootPath: instance.rootPath,
-                    instanceId: widget.instanceId,
+                  Tab(
+                    icon: const Icon(Icons.description),
+                    text: l.instanceDetail_tabConfig,
                   ),
-                  // Tab 6: 联机 — 陶瓦联机（Terracotta）房间/邀请码
-                  InstanceMultiplayerTab(
-                    instanceId: widget.instanceId,
-                    instanceName: instance.name,
+                  Tab(
+                    icon: const Icon(Icons.extension),
+                    text: l.instanceDetail_tabPlugins,
                   ),
-                  // Tab 7: 设置 — 实例名称 + 启动命令
-                  _SettingsTab(
-                    instanceId: widget.instanceId,
-                    dockerAvailable: _dockerAvailable,
-                    dockerProbing: _dockerProbing,
+                  Tab(
+                    icon: const Icon(Icons.folder),
+                    text: l.instanceDetail_tabFiles,
                   ),
-                  // Tab 8: 容器 — 本机 Docker 全功能管理（不可用时展示原因与重新检测）
-                  ContainerEnvironmentPanel(
-                    backend: state.dockerCli,
-                    highlightName: instance.runMode == RunMode.docker
-                        ? state.containerNameFor(instance)
-                        : null,
+                  Tab(
+                    icon: const Icon(Icons.backup),
+                    text: l.instanceDetail_tabBackup,
+                  ),
+                  // 联机（陶瓦联机 Terracotta）：见 instance_multiplayer_tab.dart
+                  Tab(
+                    icon: const Icon(Icons.wifi_tethering),
+                    text: l.multiplayer_tabTitle,
+                  ),
+                  if (showPerformance)
+                    Tab(
+                      icon: const Icon(Icons.monitor_heart_outlined),
+                      text: l.perf_tabTitle,
+                    ),
+                  Tab(
+                    icon: const Icon(Icons.settings),
+                    text: l.instanceDetail_tabSettings,
+                  ),
+                  Tab(
+                    icon: const Icon(Icons.inventory_2),
+                    text: l.container_tabContainers,
                   ),
                 ],
               ),
             ),
-            // 右侧 AI 助手侧栏（可手动收起）
-            if (_showAi) ...[
-              const VerticalDivider(width: 1),
-              SizedBox(
-                width: 380,
-                child: AiChatPanel(
-                  controller: _aiController,
-                  rootPath: instance.rootPath,
-                  instanceName: instance.name,
-                  onClose: () => setState(() => _showAi = false),
+            body: Row(
+              children: [
+                Expanded(
+                  child: TabBarView(
+                    children: [
+                      // Tab 1: 总览 — 日志控制台 + 生命周期控制
+                      Selector<AppState, InstanceStatus>(
+                        selector: (_, s) => s.instances
+                            .firstWhere(
+                              (e) => e.id == widget.instanceId,
+                              orElse: () => instance,
+                            )
+                            .status,
+                        builder: (context, status, _) {
+                          return Row(
+                            children: [
+                              // 左侧：日志 + 命令输入
+                              Expanded(flex: 3, child: _buildLogPanel(adopted)),
+                              const VerticalDivider(width: 1),
+                              // 右侧：生命周期控制
+                              Expanded(
+                                flex: 1,
+                                child: _buildControlPanel(status, adopted),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                      // Tab 2: 配置 — 配置文件编辑器
+                      ConfigEditorScreen(rootPath: instance.rootPath),
+                      // Tab 3: 插件/Mod — 卡片网格
+                      PluginsTab(rootPath: instance.rootPath),
+                      // Tab 4: 文件管理
+                      FileManagerScreen(rootPath: instance.rootPath),
+                      // Tab 5: 备份 — 全量备份 / 增量备份（Rust 实现，见 instance_backup_tab.dart）
+                      InstanceBackupTab(
+                        rootPath: instance.rootPath,
+                        instanceId: widget.instanceId,
+                      ),
+                      // Tab 6: 联机 — 陶瓦联机（Terracotta）房间/邀请码
+                      InstanceMultiplayerTab(
+                        instanceId: widget.instanceId,
+                        instanceName: instance.name,
+                      ),
+                      if (showPerformance)
+                        InstancePerformanceTab(
+                          instanceId: widget.instanceId,
+                          isRunning: instance.status == InstanceStatus.running,
+                          isDocker: instance.runMode == RunMode.docker,
+                          pid: processPid,
+                          runtimeHint: _javaRuntimeHint(instance),
+                        ),
+                      // Tab 7: 设置 — 实例名称 + 启动命令
+                      _SettingsTab(
+                        instanceId: widget.instanceId,
+                        dockerAvailable: _dockerAvailable,
+                        dockerProbing: _dockerProbing,
+                      ),
+                      // Tab 8: 容器 — 本机 Docker 全功能管理（不可用时展示原因与重新检测）
+                      ContainerEnvironmentPanel(
+                        backend: state.dockerCli,
+                        highlightName: instance.runMode == RunMode.docker
+                            ? state.containerNameFor(instance)
+                            : null,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ],
-        ),
-      ),
+                // 右侧 AI 助手侧栏（可手动收起）
+                if (_showAi) ...[
+                  const VerticalDivider(width: 1),
+                  SizedBox(
+                    width: 380,
+                    child: AiChatPanel(
+                      controller: _aiController,
+                      rootPath: instance.rootPath,
+                      instanceName: instance.name,
+                      onClose: () => setState(() => _showAi = false),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
     );
+  }
+
+  /// 给 Rust 的 JDK 定位提示；实际 PID 的可执行文件优先由 Rust 自己解析。
+  String? _javaRuntimeHint(ServerInstance instance) {
+    if (instance.javaMode == InstanceJavaMode.custom) {
+      final binary = instance.javaBinary?.trim();
+      if (binary != null && binary.isNotEmpty) return binary;
+    }
+    if (!JavaLauncher.usesJavaExecutable(instance.startCommand)) return null;
+    return JavaLauncher.splitFirstToken(instance.startCommand)?.token;
   }
 
   /// 左侧日志面板：终端风格日志窗口 + 命令输入框。

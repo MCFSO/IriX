@@ -5776,4 +5776,343 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get multiplayer_busyToast =>
       'Multiplayer is in use by another instance';
+
+  @override
+  String get settings_labs => 'Labs';
+
+  @override
+  String get settings_labsIntro =>
+      'Experimental features that are still being validated. They are off by default, and turning one on or off never restarts a running instance.';
+
+  @override
+  String get settings_labsPerformanceTitle => 'Performance Monitor';
+
+  @override
+  String get settings_labsPerformanceOn =>
+      'On · every local instance page shows a Performance tab';
+
+  @override
+  String get settings_labsPerformanceOff =>
+      'Off · no metrics are collected and no instance tabs are added';
+
+  @override
+  String get settings_labsPerformanceDescription =>
+      'Inspect CPU, heap, GC and hot methods without stopping the Java instance. Recordings are standard JFR files that can be opened in JMC.';
+
+  @override
+  String get settings_labsPerformanceCompatibility =>
+      'Supports local native Java instances only (JDK 14+, a full JDK 17+ is recommended). Docker instances show an availability notice; remote instances are not affected.';
+
+  @override
+  String get settings_labsPerformanceLocalNote =>
+      'Reads metrics locally through JDK Attach. It does not modify instance files or startup flags, inject a resident agent, or send performance data externally.';
+
+  @override
+  String get settings_labsExperimentalBadge => 'Experimental';
+
+  @override
+  String get perf_tabTitle => 'Performance';
+
+  @override
+  String get perf_title => 'Performance Monitor';
+
+  @override
+  String get perf_experimental => 'Experimental';
+
+  @override
+  String get perf_liveRefresh => 'Refreshes every 2 s';
+
+  @override
+  String get perf_waitingTitle => 'Waiting for the instance to run';
+
+  @override
+  String get perf_waitingDescription =>
+      'Once the instance is running, the monitor connects automatically. No startup flags are changed and Java is never restarted.';
+
+  @override
+  String get perf_probing => 'Connecting to the Java instance…';
+
+  @override
+  String get perf_dockerTitle =>
+      'Performance monitoring is not available for Docker instances';
+
+  @override
+  String get perf_dockerDescription =>
+      'The monitor attaches to native Java processes on this machine through JDK Attach. It does not run commands in the container and never stops or restarts the instance.';
+
+  @override
+  String get perf_unsupportedJdkTitle =>
+      'This JDK does not support performance monitoring';
+
+  @override
+  String perf_unsupportedJdkDescription(String version) {
+    return 'Detected JDK $version. Built-in JFR analysis requires a full JDK 14 or newer (JDK 17+ is recommended).';
+  }
+
+  @override
+  String perf_runtimeInfo(String version, int pid) {
+    return 'JDK $version · PID $pid';
+  }
+
+  @override
+  String get perf_liveTitle => 'Live overview';
+
+  @override
+  String perf_liveDescription(int pid) {
+    return 'Reading PID $pid through JDK Attach — no Java restart required';
+  }
+
+  @override
+  String get perf_metricCpu => 'CPU usage';
+
+  @override
+  String get perf_metricCpuHint => 'Of total logical CPU capacity';
+
+  @override
+  String get perf_metricCpuWarming => 'Sampling…';
+
+  @override
+  String get perf_metricHeap => 'Heap memory';
+
+  @override
+  String perf_metricHeapDetail(String committed) {
+    return '$committed committed';
+  }
+
+  @override
+  String get perf_metricHeapHint => 'Used / committed';
+
+  @override
+  String get perf_metricRss => 'Process memory';
+
+  @override
+  String get perf_metricRssHint => 'Operating-system working set (RSS)';
+
+  @override
+  String get perf_metricGc => 'GC pause';
+
+  @override
+  String perf_metricGcSubtitle(int count) {
+    return '$count collections';
+  }
+
+  @override
+  String get perf_metricGcHint => 'Cumulative since JVM start';
+
+  @override
+  String get perf_metricThreads => 'Threads';
+
+  @override
+  String get perf_metricThreadsHint => 'Native process threads';
+
+  @override
+  String get perf_recordTitle => 'JFR recording';
+
+  @override
+  String get perf_recordDescription =>
+      'Uses the JDK\'s built-in profile configuration to record CPU, allocation, GC and lock events inside the target JVM. Recordings are standard .jfr files that open directly in JMC.';
+
+  @override
+  String get perf_recordDuration => 'Duration';
+
+  @override
+  String perf_durationSeconds(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get perf_recordStart => 'Start recording';
+
+  @override
+  String get perf_recordStarting => 'Starting recording…';
+
+  @override
+  String perf_recordActive(String remaining) {
+    return 'Recording · $remaining';
+  }
+
+  @override
+  String get perf_recordStopAnalyze => 'Stop & analyze';
+
+  @override
+  String get perf_recordStopping => 'Stopping and analyzing…';
+
+  @override
+  String get perf_recordingsTitle => 'Recordings';
+
+  @override
+  String perf_recordingsCount(int count) {
+    return '$count standard JFR files';
+  }
+
+  @override
+  String get perf_recordingsEmpty =>
+      'No recordings yet. Choose a duration and click \"Start recording\"; it will be analyzed automatically when finished.';
+
+  @override
+  String get perf_recordingsOpenDirectory => 'Open folder';
+
+  @override
+  String get perf_recordingAnalyze => 'Analyze';
+
+  @override
+  String get perf_recordingAnalyzing => 'Analyzing…';
+
+  @override
+  String get perf_recordingOpenJmc => 'Open in JMC';
+
+  @override
+  String get perf_recordingDeleteTooltip => 'Delete recording';
+
+  @override
+  String get perf_analysisTitle => 'JFR analysis';
+
+  @override
+  String get perf_analysisEmpty =>
+      'Select a recording and click \"Analyze\" to inspect hot methods and allocation hot spots.';
+
+  @override
+  String get perf_analysisAnalyzing => 'Analyzing JFR recording…';
+
+  @override
+  String perf_analysisCpuSamples(int count) {
+    return '$count CPU samples';
+  }
+
+  @override
+  String perf_analysisGcSummary(int count, String pause) {
+    return '$count GC events · $pause paused';
+  }
+
+  @override
+  String perf_analysisAllocationTotal(String total) {
+    return '$total sampled allocations';
+  }
+
+  @override
+  String get perf_analysisNoCpuSamples =>
+      'No CPU samples were captured. Try recording for longer.';
+
+  @override
+  String get perf_analysisNoAllocations =>
+      'No object allocation samples were captured.';
+
+  @override
+  String get perf_hotMethodsTitle => 'Hot methods';
+
+  @override
+  String get perf_hotMethodsHint => 'Ranked by CPU samples at the top frame';
+
+  @override
+  String get perf_allocationClassesTitle => 'Top allocated classes';
+
+  @override
+  String get perf_allocationSitesTitle => 'Allocation hot spots';
+
+  @override
+  String get perf_threadHotspotsTitle => 'Hot threads';
+
+  @override
+  String get perf_threadHotspotsHint =>
+      'Attributed to event threads to separate application and JVM background work';
+
+  @override
+  String get perf_cpuThreadsTitle => 'CPU sampling threads';
+
+  @override
+  String get perf_allocationThreadsTitle => 'Allocation sampling threads';
+
+  @override
+  String perf_analysisSamples(int count) {
+    return '$count samples';
+  }
+
+  @override
+  String perf_analysisJvmCpu(String value) {
+    return 'JVM CPU $value%';
+  }
+
+  @override
+  String perf_analysisRssPeak(String value) {
+    return 'Peak RSS $value';
+  }
+
+  @override
+  String perf_analysisThreadsPeak(int count) {
+    return 'Peak threads $count';
+  }
+
+  @override
+  String perf_analysisMonitorEnter(int count, String time) {
+    return 'Monitor contention $count · $time';
+  }
+
+  @override
+  String perf_analysisThreadPark(int count, String time) {
+    return 'Thread park $count · $time';
+  }
+
+  @override
+  String get perf_jmcMissingTitle => 'JMC was not found';
+
+  @override
+  String get perf_jmcMissingDescription =>
+      'The recording is standard JFR. Install JDK Mission Control and add it to PATH or set JMC_HOME, then try again; built-in analysis remains available.';
+
+  @override
+  String get perf_errorTitle =>
+      'Performance monitor is temporarily unavailable';
+
+  @override
+  String get perf_analysisGeneratedByJfr =>
+      'Parsed and aggregated from JDK JFR output in Rust; shows sampled hot spots, not the full call tree.';
+
+  @override
+  String get perf_errorGeneric => 'The performance monitor operation failed';
+
+  @override
+  String get perf_errorInvalidArguments =>
+      'Invalid performance monitor request';
+
+  @override
+  String get perf_errorProcessNotFound =>
+      'The running Java process could not be found; the instance may have stopped';
+
+  @override
+  String get perf_errorToolsNotFound =>
+      'Full JDK tools (jcmd/jfr/jstat) were not found. Make sure the instance uses a full JDK 14+';
+
+  @override
+  String get perf_errorJdkTooOld =>
+      'This JDK is too old; JDK 14 or newer is required';
+
+  @override
+  String get perf_errorToolTimeout =>
+      'The JDK tool timed out; please try again';
+
+  @override
+  String get perf_errorToolFailed => 'The JDK tool failed';
+
+  @override
+  String get perf_errorRecordingNotFound =>
+      'The JFR recording could not be found';
+
+  @override
+  String get perf_errorAnalysisFailed => 'JFR recording analysis failed';
+
+  @override
+  String get perf_errorJmcNotFound =>
+      'JDK Mission Control (JMC) was not detected';
+
+  @override
+  String get perf_errorIo =>
+      'Failed to read or write performance monitor files';
+
+  @override
+  String get perf_errorInternal =>
+      'Internal Rust performance monitor error (the Java instance was not affected)';
+
+  @override
+  String get perf_errorInvalidResponse =>
+      'Rust returned an unrecognized response';
 }

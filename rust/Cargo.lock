@@ -3246,6 +3246,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "xmc_perf_monitor"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "serde",
+ "serde_json",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "xmc_plugin_host"
 version = "0.1.0"
 dependencies = [

@@ -18,6 +18,7 @@ import 'services/database_manager.dart';
 import 'services/dev_log.dart';
 import 'services/font_settings.dart';
 import 'services/locale_settings.dart';
+import 'services/performance_monitor/performance_monitor_settings.dart';
 import 'services/terracotta/terracotta_manager.dart';
 import 'services/time_service.dart';
 import 'state/app_state.dart';
@@ -44,6 +45,8 @@ void main() async {
   await FontSettings.instance.load();
   // 界面语言偏好在构建 UI 前加载。
   await LocaleSettings.instance.load();
+  // 实验室开关在构建实例页签前加载；关闭时实例页不显示「性能」页签。
+  await PerformanceMonitorSettings.instance.ensureLoaded();
 
   // 开发者日志：开启时新建会话日志文件并接入全局崩溃兜底。
   await DevLog.instance.init();

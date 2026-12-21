@@ -46,6 +46,7 @@ flowchart LR
     direction TB
     rust_devlog["xmc_devlog<br/>dylib"]
     rust_logger["xmc_logger<br/>dylib"]
+    rust_perf_monitor["xmc_perf_monitor<br/>dylib"]
     rust_time["xmc_time<br/>dylib"]
     rust_time_base["xmc_time_base<br/>rlib"]
   end
@@ -99,6 +100,7 @@ flowchart TB
     svc_ofrp_service["ofrp_service"]
     svc_openfrp_provider["openfrp_provider"]
     svc_orchestrator_service["orchestrator_service"]
+    svc_performance_monitor_service["performance_monitor_service"]
     svc_plugin_service["plugin_service"]
     svc_process_registry["process_registry"]
     svc_remote_db_service["remote_db_service"]
@@ -121,6 +123,7 @@ flowchart TB
     rust2_logger[["xmc_logger"]]
     rust2_nbt[["xmc_nbt"]]
     rust2_orchestrator[["xmc_orchestrator"]]
+    rust2_perf_monitor[["xmc_perf_monitor"]]
     rust2_plugin_host[["xmc_plugin_host"]]
     rust2_time[["xmc_time"]]
     rust2_vector_store[["xmc_vector_store"]]
@@ -143,7 +146,7 @@ flowchart TB
     ext_nya_globalslb_net["nya.globalslb.net"]
     ext_update_mcfso_org["update.mcfso.org"]
   end
-  l10n["AppLocalizations<br/>en / zh · 1629 keys<br/>（gen-l10n 生成）"]
+  l10n["AppLocalizations<br/>en / zh · 1721 keys<br/>（gen-l10n 生成）"]
   svc_adb_bridge -->|stdin/stdout| proc_child
   svc_ai -->|FFI| rust2_http_client
   svc_ai -->|SQL| store_sqlite
@@ -200,6 +203,7 @@ flowchart TB
   svc_ofrp_service -->|SQL| store_sqlite
   svc_openfrp_provider -->|SQL| store_sqlite
   svc_orchestrator_service -->|FFI| rust2_orchestrator
+  svc_performance_monitor_service -->|FFI| rust2_perf_monitor
   svc_plugin_service -->|FFI| rust2_plugin_host
   svc_process_registry -->|SQL| store_sqlite
   svc_process_registry -->|stdin/stdout| proc_child
@@ -245,6 +249,7 @@ flowchart TB
   ui --> svc_ofrp_service
   ui --> svc_openfrp_provider
   ui --> svc_orchestrator_service
+  ui --> svc_performance_monitor_service
   ui --> svc_plugin_service
   ui --> svc_remote_db_service
   ui --> svc_sakurafrp_provider
@@ -269,6 +274,7 @@ flowchart TB
 | xmc_logger | 动态库 `xmc_logger` | `logger_ffi.dart` | `log_persistence`、`server_process` |
 | xmc_nbt | 动态库 `xmc_nbt` | `nbt_ffi.dart` | `nbt_service` |
 | xmc_orchestrator | 动态库 `xmc_orchestrator` | `orchestrator_ffi.dart` | `orchestrator_service` |
+| xmc_perf_monitor | 动态库 `xmc_perf_monitor` | `performance_monitor_ffi.dart` | `performance_monitor_service` |
 | xmc_plugin_host | 动态库 `xmc_plugin_host` | `plugin_ffi.dart` | `plugin_service` |
 | xmc_time | 动态库 `xmc_time` | `time_ffi.dart` | `time_service` |
 | xmc_time_base | 静态库（rlib） | — | — |
@@ -281,9 +287,9 @@ flowchart TB
 | --- | --- |
 | 语言 | en / zh |
 | 模板 | `app_zh.arb` |
-| 文案 key 总数 | 1629 |
-| 代码引用到的 key | 1600 |
-| 暂未被引用 | 29（`dart tool/l10n_check.dart unused` 可列出） |
+| 文案 key 总数 | 1721 |
+| 代码引用到的 key | 1693 |
+| 暂未被引用 | 28（`dart tool/l10n_check.dart unused` 可列出） |
 | 一致性校验 | `dart tool/l10n_check.dart`（CI 步骤） |
 
 详见 [localization.md](localization.md)。

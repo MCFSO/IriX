@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -9899,6 +9896,558 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'联机功能正被其他实例使用'**
   String get multiplayer_busyToast;
+
+  /// 设置分区：实验性功能
+  ///
+  /// In zh, this message translates to:
+  /// **'实验室'**
+  String get settings_labs;
+
+  /// 实验室分区说明
+  ///
+  /// In zh, this message translates to:
+  /// **'这里放置仍在验证中的实验性功能。默认关闭，开启或关闭不会重启正在运行的实例。'**
+  String get settings_labsIntro;
+
+  /// 性能监测器实验功能名称
+  ///
+  /// In zh, this message translates to:
+  /// **'性能监测器'**
+  String get settings_labsPerformanceTitle;
+
+  /// 性能监测器开关开启状态
+  ///
+  /// In zh, this message translates to:
+  /// **'已开启 · 每个本地实例详情页会显示「性能」页签'**
+  String get settings_labsPerformanceOn;
+
+  /// 性能监测器开关关闭状态
+  ///
+  /// In zh, this message translates to:
+  /// **'已关闭 · 不会采集或增加任何实例页签'**
+  String get settings_labsPerformanceOff;
+
+  /// 性能监测器功能描述
+  ///
+  /// In zh, this message translates to:
+  /// **'不关闭 Java 实例，查看 CPU、堆内存、GC 与热点方法；采样记录保存为标准 JFR 文件，可用 JMC 打开。'**
+  String get settings_labsPerformanceDescription;
+
+  /// 性能监测器兼容性说明
+  ///
+  /// In zh, this message translates to:
+  /// **'仅支持本机原生 Java 实例（JDK 14+，建议使用 JDK 17+ 的完整 JDK）。Docker 实例会显示不可用说明；远程实例不受此功能影响。'**
+  String get settings_labsPerformanceCompatibility;
+
+  /// 性能监测器本地隐私说明
+  ///
+  /// In zh, this message translates to:
+  /// **'仅在本机通过 JDK Attach 读取指标；不修改实例文件或启动参数，不注入常驻代理，也不向外部发送性能数据。'**
+  String get settings_labsPerformanceLocalNote;
+
+  /// 实验性功能徽标
+  ///
+  /// In zh, this message translates to:
+  /// **'实验性'**
+  String get settings_labsExperimentalBadge;
+
+  /// 实例详情页的性能页签标题
+  ///
+  /// In zh, this message translates to:
+  /// **'性能'**
+  String get perf_tabTitle;
+
+  /// 性能监测器页面标题
+  ///
+  /// In zh, this message translates to:
+  /// **'性能监测器'**
+  String get perf_title;
+
+  /// 性能监测器页面实验性徽标
+  ///
+  /// In zh, this message translates to:
+  /// **'实验性'**
+  String get perf_experimental;
+
+  /// 实时指标刷新频率
+  ///
+  /// In zh, this message translates to:
+  /// **'每 2 秒刷新'**
+  String get perf_liveRefresh;
+
+  /// 实例未进入运行状态时的性能页提示标题
+  ///
+  /// In zh, this message translates to:
+  /// **'等待实例运行'**
+  String get perf_waitingTitle;
+
+  /// 实例未进入运行状态时的性能页提示
+  ///
+  /// In zh, this message translates to:
+  /// **'实例启动并进入运行状态后，这里会自动连接；无需修改启动参数，也不会重启 Java。'**
+  String get perf_waitingDescription;
+
+  /// 正在探测目标 JVM 可用性
+  ///
+  /// In zh, this message translates to:
+  /// **'正在连接 Java 实例…'**
+  String get perf_probing;
+
+  /// Docker 实例性能页不可用标题
+  ///
+  /// In zh, this message translates to:
+  /// **'Docker 实例暂不支持性能监测'**
+  String get perf_dockerTitle;
+
+  /// Docker 实例性能页不可用说明
+  ///
+  /// In zh, this message translates to:
+  /// **'性能监测器只对运行在本机的原生 Java 进程使用 JDK Attach；不会对容器执行命令，也不会停止或重启实例。'**
+  String get perf_dockerDescription;
+
+  /// JDK 版本不支持性能监测的标题
+  ///
+  /// In zh, this message translates to:
+  /// **'当前 JDK 不支持性能监测'**
+  String get perf_unsupportedJdkTitle;
+
+  /// JDK 版本过低时的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'检测到 JDK {version}。内置 JFR 分析需要 JDK 14 或更高版本的完整 JDK（建议 JDK 17+）。'**
+  String perf_unsupportedJdkDescription(String version);
+
+  /// 实例当前使用的 JDK 版本与进程 PID
+  ///
+  /// In zh, this message translates to:
+  /// **'JDK {version} · PID {pid}'**
+  String perf_runtimeInfo(String version, int pid);
+
+  /// 性能页实时指标标题
+  ///
+  /// In zh, this message translates to:
+  /// **'实时概览'**
+  String get perf_liveTitle;
+
+  /// 实时指标的数据来源说明
+  ///
+  /// In zh, this message translates to:
+  /// **'通过 JDK Attach 读取 PID {pid}，无需重启 Java 实例'**
+  String perf_liveDescription(int pid);
+
+  /// CPU 指标卡标题
+  ///
+  /// In zh, this message translates to:
+  /// **'CPU 使用率'**
+  String get perf_metricCpu;
+
+  /// CPU 指标卡口径
+  ///
+  /// In zh, this message translates to:
+  /// **'占整机逻辑核心容量'**
+  String get perf_metricCpuHint;
+
+  /// 首次 CPU 采样尚在等待
+  ///
+  /// In zh, this message translates to:
+  /// **'采样中…'**
+  String get perf_metricCpuWarming;
+
+  /// 堆内存指标卡标题
+  ///
+  /// In zh, this message translates to:
+  /// **'堆内存'**
+  String get perf_metricHeap;
+
+  /// 堆已提交内存
+  ///
+  /// In zh, this message translates to:
+  /// **'已提交 {committed}'**
+  String perf_metricHeapDetail(String committed);
+
+  /// 堆内存指标卡口径
+  ///
+  /// In zh, this message translates to:
+  /// **'已用 / 已提交'**
+  String get perf_metricHeapHint;
+
+  /// 进程 RSS 指标卡标题
+  ///
+  /// In zh, this message translates to:
+  /// **'进程内存'**
+  String get perf_metricRss;
+
+  /// 进程 RSS 指标卡口径
+  ///
+  /// In zh, this message translates to:
+  /// **'操作系统工作集（RSS）'**
+  String get perf_metricRssHint;
+
+  /// GC 累计暂停指标卡标题
+  ///
+  /// In zh, this message translates to:
+  /// **'GC 暂停'**
+  String get perf_metricGc;
+
+  /// GC 回收次数
+  ///
+  /// In zh, this message translates to:
+  /// **'共 {count} 次回收'**
+  String perf_metricGcSubtitle(int count);
+
+  /// GC 暂停时间口径
+  ///
+  /// In zh, this message translates to:
+  /// **'启动以来累计'**
+  String get perf_metricGcHint;
+
+  /// 线程数指标卡标题
+  ///
+  /// In zh, this message translates to:
+  /// **'线程数'**
+  String get perf_metricThreads;
+
+  /// 线程数指标卡口径
+  ///
+  /// In zh, this message translates to:
+  /// **'进程原生线程数'**
+  String get perf_metricThreadsHint;
+
+  /// JFR 记录控制区标题
+  ///
+  /// In zh, this message translates to:
+  /// **'JFR 性能记录'**
+  String get perf_recordTitle;
+
+  /// JFR 记录说明
+  ///
+  /// In zh, this message translates to:
+  /// **'使用 JDK 内置 profile 配置采样，在目标 JVM 内记录 CPU、分配、GC 与锁事件。记录为标准 .jfr 文件，可直接用 JMC 打开。'**
+  String get perf_recordDescription;
+
+  /// 采样时长选择器标签
+  ///
+  /// In zh, this message translates to:
+  /// **'采样时长'**
+  String get perf_recordDuration;
+
+  /// 采样时长选项
+  ///
+  /// In zh, this message translates to:
+  /// **'{seconds} 秒'**
+  String perf_durationSeconds(int seconds);
+
+  /// 开始 JFR 记录按钮
+  ///
+  /// In zh, this message translates to:
+  /// **'开始记录'**
+  String get perf_recordStart;
+
+  /// 正在启动 JFR 记录
+  ///
+  /// In zh, this message translates to:
+  /// **'正在启动记录…'**
+  String get perf_recordStarting;
+
+  /// 活动 JFR 记录状态与剩余时间
+  ///
+  /// In zh, this message translates to:
+  /// **'正在记录 · {remaining}'**
+  String perf_recordActive(String remaining);
+
+  /// 停止当前 JFR 记录并分析按钮
+  ///
+  /// In zh, this message translates to:
+  /// **'停止并分析'**
+  String get perf_recordStopAnalyze;
+
+  /// 正在停止 JFR 记录并分析
+  ///
+  /// In zh, this message translates to:
+  /// **'正在停止并分析…'**
+  String get perf_recordStopping;
+
+  /// JFR 记录历史标题
+  ///
+  /// In zh, this message translates to:
+  /// **'采样记录'**
+  String get perf_recordingsTitle;
+
+  /// JFR 记录文件数量
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个标准 JFR 文件'**
+  String perf_recordingsCount(int count);
+
+  /// 没有 JFR 记录时的提示
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有采样记录。设置时长并点击「开始记录」，结束后会自动分析。'**
+  String get perf_recordingsEmpty;
+
+  /// 打开 JFR 记录目录按钮
+  ///
+  /// In zh, this message translates to:
+  /// **'打开目录'**
+  String get perf_recordingsOpenDirectory;
+
+  /// 分析一条 JFR 记录按钮
+  ///
+  /// In zh, this message translates to:
+  /// **'分析'**
+  String get perf_recordingAnalyze;
+
+  /// 正在分析 JFR 记录
+  ///
+  /// In zh, this message translates to:
+  /// **'分析中…'**
+  String get perf_recordingAnalyzing;
+
+  /// 使用外部 JMC 打开 JFR 记录按钮
+  ///
+  /// In zh, this message translates to:
+  /// **'用 JMC 打开'**
+  String get perf_recordingOpenJmc;
+
+  /// 删除 JFR 记录按钮提示
+  ///
+  /// In zh, this message translates to:
+  /// **'删除记录'**
+  String get perf_recordingDeleteTooltip;
+
+  /// JFR 分析结果标题
+  ///
+  /// In zh, this message translates to:
+  /// **'JFR 分析'**
+  String get perf_analysisTitle;
+
+  /// 尚未分析时的提示
+  ///
+  /// In zh, this message translates to:
+  /// **'选择一条采样记录并点击「分析」，查看热点方法与分配热点。'**
+  String get perf_analysisEmpty;
+
+  /// JFR 分析进行中
+  ///
+  /// In zh, this message translates to:
+  /// **'正在分析 JFR 记录…'**
+  String get perf_analysisAnalyzing;
+
+  /// JFR 分析 CPU 样本数
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个 CPU 样本'**
+  String perf_analysisCpuSamples(int count);
+
+  /// JFR 分析 GC 摘要
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 次 GC · 暂停 {pause}'**
+  String perf_analysisGcSummary(int count, String pause);
+
+  /// JFR 分析对象分配采样总量
+  ///
+  /// In zh, this message translates to:
+  /// **'分配采样总量 {total}'**
+  String perf_analysisAllocationTotal(String total);
+
+  /// JFR 分析没有 CPU 样本
+  ///
+  /// In zh, this message translates to:
+  /// **'本次记录没有采集到 CPU 样本，可尝试延长采样时长。'**
+  String get perf_analysisNoCpuSamples;
+
+  /// JFR 分析没有分配样本
+  ///
+  /// In zh, this message translates to:
+  /// **'本次记录没有采集到对象分配样本。'**
+  String get perf_analysisNoAllocations;
+
+  /// 热点方法列表标题
+  ///
+  /// In zh, this message translates to:
+  /// **'热点方法'**
+  String get perf_hotMethodsTitle;
+
+  /// 热点方法排序口径
+  ///
+  /// In zh, this message translates to:
+  /// **'按栈顶帧的 CPU 采样数排序'**
+  String get perf_hotMethodsHint;
+
+  /// 对象分配最多的类列表标题
+  ///
+  /// In zh, this message translates to:
+  /// **'分配最多的类'**
+  String get perf_allocationClassesTitle;
+
+  /// 对象分配热点位置列表标题
+  ///
+  /// In zh, this message translates to:
+  /// **'分配热点'**
+  String get perf_allocationSitesTitle;
+
+  /// 按线程归因的热点区域标题
+  ///
+  /// In zh, this message translates to:
+  /// **'热点线程'**
+  String get perf_threadHotspotsTitle;
+
+  /// 热点线程统计口径
+  ///
+  /// In zh, this message translates to:
+  /// **'按事件所属线程归因，区分业务线程与 JVM 后台线程'**
+  String get perf_threadHotspotsHint;
+
+  /// CPU 采样热点线程列表标题
+  ///
+  /// In zh, this message translates to:
+  /// **'CPU 采样线程'**
+  String get perf_cpuThreadsTitle;
+
+  /// 分配采样热点线程列表标题
+  ///
+  /// In zh, this message translates to:
+  /// **'分配采样线程'**
+  String get perf_allocationThreadsTitle;
+
+  /// 热点方法样本数
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个样本'**
+  String perf_analysisSamples(int count);
+
+  /// JFR 分析中的 JVM CPU
+  ///
+  /// In zh, this message translates to:
+  /// **'JVM CPU {value}%'**
+  String perf_analysisJvmCpu(String value);
+
+  /// JFR 分析中的 RSS 峰值
+  ///
+  /// In zh, this message translates to:
+  /// **'RSS 峰值 {value}'**
+  String perf_analysisRssPeak(String value);
+
+  /// JFR 分析中的线程峰值
+  ///
+  /// In zh, this message translates to:
+  /// **'线程峰值 {count}'**
+  String perf_analysisThreadsPeak(int count);
+
+  /// JFR 分析中的 Java 监视器竞争摘要
+  ///
+  /// In zh, this message translates to:
+  /// **'同步锁竞争 {count} 次 · {time}'**
+  String perf_analysisMonitorEnter(int count, String time);
+
+  /// JFR 分析中的线程 park 摘要（包含线程池空闲等待，不等同于锁竞争）
+  ///
+  /// In zh, this message translates to:
+  /// **'线程挂起 {count} 次 · {time}'**
+  String perf_analysisThreadPark(int count, String time);
+
+  /// 未安装 JDK Mission Control 的标题
+  ///
+  /// In zh, this message translates to:
+  /// **'未检测到 JMC'**
+  String get perf_jmcMissingTitle;
+
+  /// 未安装 JDK Mission Control 的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'记录文件是标准 JFR 格式。可安装 JDK Mission Control，将其加入 PATH 或设置 JMC_HOME 后再试；也可以使用内置分析。'**
+  String get perf_jmcMissingDescription;
+
+  /// 实时性能页连接失败时的标题
+  ///
+  /// In zh, this message translates to:
+  /// **'性能监测器暂时不可用'**
+  String get perf_errorTitle;
+
+  /// JFR 分析结果口径说明
+  ///
+  /// In zh, this message translates to:
+  /// **'由 Rust 解析 JDK JFR 输出并聚合；仅展示采样热点，不代表完整调用树。'**
+  String get perf_analysisGeneratedByJfr;
+
+  /// 性能监测器未知错误
+  ///
+  /// In zh, this message translates to:
+  /// **'性能监测器操作失败'**
+  String get perf_errorGeneric;
+
+  /// 性能监测器参数错误
+  ///
+  /// In zh, this message translates to:
+  /// **'性能监测器请求参数无效'**
+  String get perf_errorInvalidArguments;
+
+  /// 性能监测器进程不存在错误
+  ///
+  /// In zh, this message translates to:
+  /// **'找不到运行中的 Java 进程，实例可能已停止'**
+  String get perf_errorProcessNotFound;
+
+  /// 性能监测器缺少 JDK 工具错误
+  ///
+  /// In zh, this message translates to:
+  /// **'未找到完整的 JDK 工具（jcmd/jfr/jstat），请确认实例使用 JDK 14+ 的完整 JDK'**
+  String get perf_errorToolsNotFound;
+
+  /// 性能监测器 JDK 过旧错误
+  ///
+  /// In zh, this message translates to:
+  /// **'当前 JDK 版本过旧，需要 JDK 14 或更高版本'**
+  String get perf_errorJdkTooOld;
+
+  /// 性能监测器工具超时错误
+  ///
+  /// In zh, this message translates to:
+  /// **'JDK 工具响应超时，请稍后重试'**
+  String get perf_errorToolTimeout;
+
+  /// 性能监测器工具执行失败
+  ///
+  /// In zh, this message translates to:
+  /// **'JDK 工具执行失败'**
+  String get perf_errorToolFailed;
+
+  /// 性能监测器记录不存在错误
+  ///
+  /// In zh, this message translates to:
+  /// **'找不到对应的 JFR 记录'**
+  String get perf_errorRecordingNotFound;
+
+  /// 性能监测器分析失败错误
+  ///
+  /// In zh, this message translates to:
+  /// **'JFR 记录分析失败'**
+  String get perf_errorAnalysisFailed;
+
+  /// 性能监测器 JMC 不存在错误
+  ///
+  /// In zh, this message translates to:
+  /// **'未检测到 JDK Mission Control（JMC）'**
+  String get perf_errorJmcNotFound;
+
+  /// 性能监测器文件读写错误
+  ///
+  /// In zh, this message translates to:
+  /// **'读写性能监测文件失败'**
+  String get perf_errorIo;
+
+  /// 性能监测器内部错误
+  ///
+  /// In zh, this message translates to:
+  /// **'Rust 性能监测器内部异常（未影响 Java 实例）'**
+  String get perf_errorInternal;
+
+  /// 性能监测器 FFI 响应解析错误
+  ///
+  /// In zh, this message translates to:
+  /// **'Rust 返回了无法识别的响应'**
+  String get perf_errorInvalidResponse;
 }
 
 class _AppLocalizationsDelegate

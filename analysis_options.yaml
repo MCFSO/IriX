@@ -13,6 +13,10 @@ analyzer:
   exclude:
     # vendored 第三方包（pinenacl），不参与项目 lint
     - third_party/**
+    - build/**
+    - windows/**
+    - macos/**
+    - linux/**
 
 linter:
   # The lint rules applied to this project can be customized in the

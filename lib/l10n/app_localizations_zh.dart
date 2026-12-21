@@ -5554,4 +5554,323 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get multiplayer_busyToast => '联机功能正被其他实例使用';
+
+  @override
+  String get settings_labs => '实验室';
+
+  @override
+  String get settings_labsIntro => '这里放置仍在验证中的实验性功能。默认关闭，开启或关闭不会重启正在运行的实例。';
+
+  @override
+  String get settings_labsPerformanceTitle => '性能监测器';
+
+  @override
+  String get settings_labsPerformanceOn => '已开启 · 每个本地实例详情页会显示「性能」页签';
+
+  @override
+  String get settings_labsPerformanceOff => '已关闭 · 不会采集或增加任何实例页签';
+
+  @override
+  String get settings_labsPerformanceDescription =>
+      '不关闭 Java 实例，查看 CPU、堆内存、GC 与热点方法；采样记录保存为标准 JFR 文件，可用 JMC 打开。';
+
+  @override
+  String get settings_labsPerformanceCompatibility =>
+      '仅支持本机原生 Java 实例（JDK 14+，建议使用 JDK 17+ 的完整 JDK）。Docker 实例会显示不可用说明；远程实例不受此功能影响。';
+
+  @override
+  String get settings_labsPerformanceLocalNote =>
+      '仅在本机通过 JDK Attach 读取指标；不修改实例文件或启动参数，不注入常驻代理，也不向外部发送性能数据。';
+
+  @override
+  String get settings_labsExperimentalBadge => '实验性';
+
+  @override
+  String get perf_tabTitle => '性能';
+
+  @override
+  String get perf_title => '性能监测器';
+
+  @override
+  String get perf_experimental => '实验性';
+
+  @override
+  String get perf_liveRefresh => '每 2 秒刷新';
+
+  @override
+  String get perf_waitingTitle => '等待实例运行';
+
+  @override
+  String get perf_waitingDescription =>
+      '实例启动并进入运行状态后，这里会自动连接；无需修改启动参数，也不会重启 Java。';
+
+  @override
+  String get perf_probing => '正在连接 Java 实例…';
+
+  @override
+  String get perf_dockerTitle => 'Docker 实例暂不支持性能监测';
+
+  @override
+  String get perf_dockerDescription =>
+      '性能监测器只对运行在本机的原生 Java 进程使用 JDK Attach；不会对容器执行命令，也不会停止或重启实例。';
+
+  @override
+  String get perf_unsupportedJdkTitle => '当前 JDK 不支持性能监测';
+
+  @override
+  String perf_unsupportedJdkDescription(String version) {
+    return '检测到 JDK $version。内置 JFR 分析需要 JDK 14 或更高版本的完整 JDK（建议 JDK 17+）。';
+  }
+
+  @override
+  String perf_runtimeInfo(String version, int pid) {
+    return 'JDK $version · PID $pid';
+  }
+
+  @override
+  String get perf_liveTitle => '实时概览';
+
+  @override
+  String perf_liveDescription(int pid) {
+    return '通过 JDK Attach 读取 PID $pid，无需重启 Java 实例';
+  }
+
+  @override
+  String get perf_metricCpu => 'CPU 使用率';
+
+  @override
+  String get perf_metricCpuHint => '占整机逻辑核心容量';
+
+  @override
+  String get perf_metricCpuWarming => '采样中…';
+
+  @override
+  String get perf_metricHeap => '堆内存';
+
+  @override
+  String perf_metricHeapDetail(String committed) {
+    return '已提交 $committed';
+  }
+
+  @override
+  String get perf_metricHeapHint => '已用 / 已提交';
+
+  @override
+  String get perf_metricRss => '进程内存';
+
+  @override
+  String get perf_metricRssHint => '操作系统工作集（RSS）';
+
+  @override
+  String get perf_metricGc => 'GC 暂停';
+
+  @override
+  String perf_metricGcSubtitle(int count) {
+    return '共 $count 次回收';
+  }
+
+  @override
+  String get perf_metricGcHint => '启动以来累计';
+
+  @override
+  String get perf_metricThreads => '线程数';
+
+  @override
+  String get perf_metricThreadsHint => '进程原生线程数';
+
+  @override
+  String get perf_recordTitle => 'JFR 性能记录';
+
+  @override
+  String get perf_recordDescription =>
+      '使用 JDK 内置 profile 配置采样，在目标 JVM 内记录 CPU、分配、GC 与锁事件。记录为标准 .jfr 文件，可直接用 JMC 打开。';
+
+  @override
+  String get perf_recordDuration => '采样时长';
+
+  @override
+  String perf_durationSeconds(int seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String get perf_recordStart => '开始记录';
+
+  @override
+  String get perf_recordStarting => '正在启动记录…';
+
+  @override
+  String perf_recordActive(String remaining) {
+    return '正在记录 · $remaining';
+  }
+
+  @override
+  String get perf_recordStopAnalyze => '停止并分析';
+
+  @override
+  String get perf_recordStopping => '正在停止并分析…';
+
+  @override
+  String get perf_recordingsTitle => '采样记录';
+
+  @override
+  String perf_recordingsCount(int count) {
+    return '$count 个标准 JFR 文件';
+  }
+
+  @override
+  String get perf_recordingsEmpty => '还没有采样记录。设置时长并点击「开始记录」，结束后会自动分析。';
+
+  @override
+  String get perf_recordingsOpenDirectory => '打开目录';
+
+  @override
+  String get perf_recordingAnalyze => '分析';
+
+  @override
+  String get perf_recordingAnalyzing => '分析中…';
+
+  @override
+  String get perf_recordingOpenJmc => '用 JMC 打开';
+
+  @override
+  String get perf_recordingDeleteTooltip => '删除记录';
+
+  @override
+  String get perf_analysisTitle => 'JFR 分析';
+
+  @override
+  String get perf_analysisEmpty => '选择一条采样记录并点击「分析」，查看热点方法与分配热点。';
+
+  @override
+  String get perf_analysisAnalyzing => '正在分析 JFR 记录…';
+
+  @override
+  String perf_analysisCpuSamples(int count) {
+    return '$count 个 CPU 样本';
+  }
+
+  @override
+  String perf_analysisGcSummary(int count, String pause) {
+    return '$count 次 GC · 暂停 $pause';
+  }
+
+  @override
+  String perf_analysisAllocationTotal(String total) {
+    return '分配采样总量 $total';
+  }
+
+  @override
+  String get perf_analysisNoCpuSamples => '本次记录没有采集到 CPU 样本，可尝试延长采样时长。';
+
+  @override
+  String get perf_analysisNoAllocations => '本次记录没有采集到对象分配样本。';
+
+  @override
+  String get perf_hotMethodsTitle => '热点方法';
+
+  @override
+  String get perf_hotMethodsHint => '按栈顶帧的 CPU 采样数排序';
+
+  @override
+  String get perf_allocationClassesTitle => '分配最多的类';
+
+  @override
+  String get perf_allocationSitesTitle => '分配热点';
+
+  @override
+  String get perf_threadHotspotsTitle => '热点线程';
+
+  @override
+  String get perf_threadHotspotsHint => '按事件所属线程归因，区分业务线程与 JVM 后台线程';
+
+  @override
+  String get perf_cpuThreadsTitle => 'CPU 采样线程';
+
+  @override
+  String get perf_allocationThreadsTitle => '分配采样线程';
+
+  @override
+  String perf_analysisSamples(int count) {
+    return '$count 个样本';
+  }
+
+  @override
+  String perf_analysisJvmCpu(String value) {
+    return 'JVM CPU $value%';
+  }
+
+  @override
+  String perf_analysisRssPeak(String value) {
+    return 'RSS 峰值 $value';
+  }
+
+  @override
+  String perf_analysisThreadsPeak(int count) {
+    return '线程峰值 $count';
+  }
+
+  @override
+  String perf_analysisMonitorEnter(int count, String time) {
+    return '同步锁竞争 $count 次 · $time';
+  }
+
+  @override
+  String perf_analysisThreadPark(int count, String time) {
+    return '线程挂起 $count 次 · $time';
+  }
+
+  @override
+  String get perf_jmcMissingTitle => '未检测到 JMC';
+
+  @override
+  String get perf_jmcMissingDescription =>
+      '记录文件是标准 JFR 格式。可安装 JDK Mission Control，将其加入 PATH 或设置 JMC_HOME 后再试；也可以使用内置分析。';
+
+  @override
+  String get perf_errorTitle => '性能监测器暂时不可用';
+
+  @override
+  String get perf_analysisGeneratedByJfr =>
+      '由 Rust 解析 JDK JFR 输出并聚合；仅展示采样热点，不代表完整调用树。';
+
+  @override
+  String get perf_errorGeneric => '性能监测器操作失败';
+
+  @override
+  String get perf_errorInvalidArguments => '性能监测器请求参数无效';
+
+  @override
+  String get perf_errorProcessNotFound => '找不到运行中的 Java 进程，实例可能已停止';
+
+  @override
+  String get perf_errorToolsNotFound =>
+      '未找到完整的 JDK 工具（jcmd/jfr/jstat），请确认实例使用 JDK 14+ 的完整 JDK';
+
+  @override
+  String get perf_errorJdkTooOld => '当前 JDK 版本过旧，需要 JDK 14 或更高版本';
+
+  @override
+  String get perf_errorToolTimeout => 'JDK 工具响应超时，请稍后重试';
+
+  @override
+  String get perf_errorToolFailed => 'JDK 工具执行失败';
+
+  @override
+  String get perf_errorRecordingNotFound => '找不到对应的 JFR 记录';
+
+  @override
+  String get perf_errorAnalysisFailed => 'JFR 记录分析失败';
+
+  @override
+  String get perf_errorJmcNotFound => '未检测到 JDK Mission Control（JMC）';
+
+  @override
+  String get perf_errorIo => '读写性能监测文件失败';
+
+  @override
+  String get perf_errorInternal => 'Rust 性能监测器内部异常（未影响 Java 实例）';
+
+  @override
+  String get perf_errorInvalidResponse => 'Rust 返回了无法识别的响应';
 }

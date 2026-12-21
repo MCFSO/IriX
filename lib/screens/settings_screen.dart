@@ -31,6 +31,7 @@ import '../services/download_settings.dart';
 import '../services/font_settings.dart';
 import '../services/locale_settings.dart';
 import '../services/management_mode_settings.dart';
+import '../services/performance_monitor/performance_monitor_settings.dart';
 import '../services/plugin_view_settings.dart';
 import '../services/time_service.dart';
 import '../services/update_service.dart';
@@ -52,6 +53,7 @@ enum SettingsSection {
   plugins('插件', Icons.extension_outlined),
   database('数据库', Icons.table_chart_outlined),
   java('Java 管理', Icons.coffee_outlined),
+  labs('实验室', Icons.science_outlined),
   update('软件更新', Icons.system_update_alt),
   about('关于', Icons.info_outline);
 
@@ -132,6 +134,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return const _DatabaseSection();
       case SettingsSection.java:
         return _JavaSection();
+      case SettingsSection.labs:
+        return const _LabsSection();
       case SettingsSection.update:
         return const _UpdateSection();
       case SettingsSection.about:
@@ -631,6 +635,212 @@ class _JavaSection extends StatelessWidget {
   }
 }
 
+// === 实验室 ===
+
+/// 实验性功能分区。当前仅放置默认关闭的「性能监测器」开关。
+class _LabsSection extends StatefulWidget {
+  const _LabsSection();
+
+  @override
+  State<_LabsSection> createState() => _LabsSectionState();
+}
+
+class _LabsSectionState extends State<_LabsSection> {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(PerformanceMonitorSettings.instance.ensureLoaded());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return AnimatedBuilder(
+      animation: PerformanceMonitorSettings.instance,
+      builder: (context, _) {
+        final settings = PerformanceMonitorSettings.instance;
+        if (!settings.loaded) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 32),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        final enabled = settings.enabled;
+        final accent = theme.colorScheme.primary;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _SectionTitle(l.settings_labs),
+            Text(
+              l.settings_labsIntro,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerLow.withValues(
+                  alpha: 0.72,
+                ),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: enabled
+                      ? accent.withValues(alpha: 0.35)
+                      : theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.13),
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: Icon(
+                          Icons.monitor_heart_outlined,
+                          color: accent,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 13),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  l.settings_labsPerformanceTitle,
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.tertiary
+                                        .withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: theme.colorScheme.tertiary
+                                          .withValues(alpha: 0.25),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    l.settings_labsExperimentalBadge,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: theme.colorScheme.tertiary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              enabled
+                                  ? l.settings_labsPerformanceOn
+                                  : l.settings_labsPerformanceOff,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: enabled
+                                    ? accent
+                                    : theme.colorScheme.onSurfaceVariant,
+                                fontWeight: enabled
+                                    ? FontWeight.w600
+                                    : FontWeight.normal,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      AppleSwitch(
+                        value: enabled,
+                        onChanged: (value) {
+                          unawaited(settings.setEnabled(value));
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    l.settings_labsPerformanceDescription,
+                    style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+                  ),
+                  const SizedBox(height: 12),
+                  Divider(
+                    height: 1,
+                    color: theme.colorScheme.outlineVariant.withValues(
+                      alpha: 0.3,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        size: 17,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l.settings_labsPerformanceCompatibility,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            height: 1.45,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.lock_outline,
+                  size: 16,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l.settings_labsPerformanceLocalNote,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 // === 软件更新（OTA）===
 
 /// 软件更新分区：当前版本、自动检查开关、预发布开关、手动检查更新。
@@ -694,9 +904,8 @@ class _UpdateSectionState extends State<_UpdateSection> {
   }
 
   /// 当前实际生效的更新源（列表第一个）。
-  String get _effectiveFeed => UpdateService.feedCandidates(
-    configured: _feedUrl,
-  ).first;
+  String get _effectiveFeed =>
+      UpdateService.feedCandidates(configured: _feedUrl).first;
 
   /// 保存自定义更新源（空 = 恢复默认）。
   Future<void> _saveFeed(String value) async {
@@ -713,11 +922,8 @@ class _UpdateSectionState extends State<_UpdateSection> {
   }
 
   /// 运行中的实例数（更新会重启应用，用它提示风险）。
-  int get _runningInstances => context
-      .read<AppState>()
-      .instances
-      .where((i) => i.status.isActive)
-      .length;
+  int get _runningInstances =>
+      context.read<AppState>().instances.where((i) => i.status.isActive).length;
 
   Future<void> _check() async {
     final l = AppLocalizations.of(context);
