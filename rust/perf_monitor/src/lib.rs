@@ -260,7 +260,10 @@ fn start_recording(args: &Value) -> ApiResult<Value> {
             format!("maxsize={}M", MAX_RECORDING_SIZE_BYTES / (1024 * 1024)),
         ];
         let output = jdk::run_tool(&tools.jcmd, &arguments, Duration::from_secs(8))?;
-        if !output.success {
+        let recording_id = parse_started_recording_id(&output.stdout);
+        // 子进程可能被同进程的 Dart VM SIGCHLD 处理器先回收（ECHILD），此时
+        // output.success=false，但 JFR.start 的 "Started recording N" 标记仍是成功证据。
+        if !output.success && recording_id.is_none() {
             let summary = output.error_summary();
             return Err(ApiError::new(
                 "tool_failed",
@@ -274,7 +277,7 @@ fn start_recording(args: &Value) -> ApiResult<Value> {
         return Ok(json!({
             "pid": pid,
             "jvmName": jvm_name,
-            "jvmRecordingId": parse_started_recording_id(&output.stdout),
+            "jvmRecordingId": recording_id,
             "fileName": file_name,
             "filePath": file_path.to_string_lossy(),
             "startedAtMs": timestamp_ms,
@@ -302,8 +305,8 @@ fn stop_recording(args: &Value) -> ApiResult<Value> {
         ],
         Duration::from_secs(8),
     )?;
-    if !output.success {
-        let combined = format!("{} {}", output.stdout, output.stderr).to_lowercase();
+    let combined = format!("{} {}", output.stdout, output.stderr).to_lowercase();
+    if !output.success && !combined.contains("stopped recording") {
         if combined.contains("not found") || combined.contains("could not find") {
             return Err(ApiError::new(
                 "recording_not_found",
@@ -414,18 +417,23 @@ fn analyze_recording(args: &Value) -> ApiResult<Value> {
         file_path.to_string_lossy().into_owned(),
     ];
     let output = jdk::run_tool(&jfr, &arguments, Duration::from_secs(60))?;
-    if !output.success {
-        let summary = output.error_summary();
-        return Err(ApiError::new(
-            "analysis_failed",
-            if summary.is_empty() {
-                "jfr 无法读取该记录文件".to_string()
-            } else {
-                format!("JFR 记录分析失败：{summary}")
-            },
-        ));
-    }
-    let analysis = analyze::analyze_jfr_json(&output.stdout, &file_name, file_size)?;
+    let analysis = match analyze::analyze_jfr_json(&output.stdout, &file_name, file_size) {
+        Ok(analysis) => analysis,
+        Err(parse_error) => {
+            if !output.success {
+                let summary = output.error_summary();
+                return Err(ApiError::new(
+                    "analysis_failed",
+                    if summary.is_empty() {
+                        "jfr 无法读取该记录文件".to_string()
+                    } else {
+                        format!("JFR 记录分析失败：{summary}")
+                    },
+                ));
+            }
+            return Err(parse_error);
+        }
+    };
     serde_json::to_value(analysis)
         .map_err(|e| ApiError::new("analysis_failed", format!("无法序列化聚合结果：{e}")))
 }

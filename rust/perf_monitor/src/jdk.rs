@@ -7,7 +7,8 @@ use crate::{ApiError, ApiResult};
 use serde_json::{json, Value};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
 #[derive(Debug)]
@@ -15,6 +16,18 @@ pub struct ToolOutput {
     pub success: bool,
     pub stdout: String,
     pub stderr: String,
+}
+
+fn is_echild(error: &std::io::Error) -> bool {
+    #[cfg(unix)]
+    {
+        error.raw_os_error() == Some(libc::ECHILD)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = error;
+        false
+    }
 }
 
 impl ToolOutput {
@@ -46,15 +59,30 @@ fn hidden_command(program: &Path) -> Command {
     command
 }
 
-fn read_all(mut reader: impl Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
+fn spawn_reader(mut reader: impl Read + Send + 'static) -> Receiver<Vec<u8>> {
+    let (sender, receiver) = mpsc::channel();
     std::thread::spawn(move || {
         let mut bytes = Vec::new();
         let _ = reader.read_to_end(&mut bytes);
-        bytes
-    })
+        let _ = sender.send(bytes);
+    });
+    receiver
+}
+
+fn poll_reader(receiver: &Receiver<Vec<u8>>) -> Option<Vec<u8>> {
+    match receiver.try_recv() {
+        Ok(bytes) => Some(bytes),
+        Err(TryRecvError::Empty) => None,
+        // 读取线程异常退出：按空输出处理，避免永久等待。
+        Err(TryRecvError::Disconnected) => Some(Vec::new()),
+    }
 }
 
 /// 执行 JDK 工具并强制超时。stdout/stderr 各用线程消费，避免管道写满时死锁。
+///
+/// 同进程内若有运行时（如 Dart VM）通过全局 SIGCHLD 处理器回收子进程，
+/// `try_wait` 会返回 `ECHILD`（退出状态不可得）。此时改为只等待输出管道 EOF，
+/// 由调用方依据输出内容判断结果；超时约束在两种路径下都保持生效。
 pub fn run_tool(program: &Path, args: &[String], timeout: Duration) -> ApiResult<ToolOutput> {
     let mut child = hidden_command(program).args(args).spawn().map_err(|e| {
         ApiError::new(
@@ -65,45 +93,63 @@ pub fn run_tool(program: &Path, args: &[String], timeout: Duration) -> ApiResult
     let stdout = child
         .stdout
         .take()
-        .map(read_all)
+        .map(spawn_reader)
         .ok_or_else(|| ApiError::new("tool_failed", "无法读取 JDK 工具输出"))?;
     let stderr = child
         .stderr
         .take()
-        .map(read_all)
+        .map(spawn_reader)
         .ok_or_else(|| ApiError::new("tool_failed", "无法读取 JDK 工具错误输出"))?;
-    let started = Instant::now();
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) => {}
-            Err(e) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(ApiError::new(
-                    "tool_failed",
-                    format!("等待 {} 时失败：{e}", program.display()),
-                ));
+    let deadline = Instant::now() + timeout;
+    let mut status: Option<ExitStatus> = None;
+    let mut status_known = false;
+    let mut stdout_bytes: Option<Vec<u8>> = None;
+    let mut stderr_bytes: Option<Vec<u8>> = None;
+    loop {
+        if !status_known {
+            match child.try_wait() {
+                Ok(Some(exit)) => {
+                    status = Some(exit);
+                    status_known = true;
+                }
+                Ok(None) => {}
+                Err(e) if is_echild(&e) => {
+                    // 子进程已被外部回收，退出状态不可得；继续等输出管道 EOF。
+                    status_known = true;
+                }
+                Err(e) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(ApiError::new(
+                        "tool_failed",
+                        format!("等待 {} 时失败：{e}", program.display()),
+                    ));
+                }
             }
         }
-        if started.elapsed() >= timeout {
+        if stdout_bytes.is_none() {
+            stdout_bytes = poll_reader(&stdout);
+        }
+        if stderr_bytes.is_none() {
+            stderr_bytes = poll_reader(&stderr);
+        }
+        if status_known && stdout_bytes.is_some() && stderr_bytes.is_some() {
+            break;
+        }
+        if Instant::now() >= deadline {
             let _ = child.kill();
             let _ = child.wait();
-            let _ = stdout.join();
-            let _ = stderr.join();
             return Err(ApiError::new(
                 "tool_timeout",
                 format!("{} 响应超时（{} 秒）", program.display(), timeout.as_secs()),
             ));
         }
-        std::thread::sleep(Duration::from_millis(20));
-    };
-    let stdout_bytes = stdout.join().unwrap_or_default();
-    let stderr_bytes = stderr.join().unwrap_or_default();
+        std::thread::sleep(Duration::from_millis(10));
+    }
     Ok(ToolOutput {
-        success: status.success(),
-        stdout: String::from_utf8_lossy(&stdout_bytes).into_owned(),
-        stderr: String::from_utf8_lossy(&stderr_bytes).into_owned(),
+        success: status.is_some_and(|exit| exit.success()),
+        stdout: String::from_utf8_lossy(stdout_bytes.as_deref().unwrap_or_default()).into_owned(),
+        stderr: String::from_utf8_lossy(stderr_bytes.as_deref().unwrap_or_default()).into_owned(),
     })
 }
 
@@ -473,6 +519,10 @@ pub fn read_jstat(pid: u32, jstat: &Path) -> ApiResult<JstatStats> {
         &["-gc".to_string(), pid.to_string()],
         Duration::from_secs(5),
     )?;
+    // 即使子进程状态已被外部（Dart VM SIGCHLD）回收，只要输出是可解析的 jstat 表即成功。
+    if let Some(stats) = parse_jstat_gc(&output.stdout) {
+        return Ok(stats);
+    }
     if !output.success {
         let summary = output.error_summary();
         return Err(ApiError::new(
@@ -484,12 +534,10 @@ pub fn read_jstat(pid: u32, jstat: &Path) -> ApiResult<JstatStats> {
             },
         ));
     }
-    parse_jstat_gc(&output.stdout).ok_or_else(|| {
-        ApiError::new(
-            "tool_failed",
-            "当前 JVM 的 jstat -gc 输出无法识别（可能不是 HotSpot JVM）",
-        )
-    })
+    Err(ApiError::new(
+        "tool_failed",
+        "当前 JVM 的 jstat -gc 输出无法识别（可能不是 HotSpot JVM）",
+    ))
 }
 
 #[cfg(test)]

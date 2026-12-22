@@ -365,22 +365,36 @@ mod platform {
 mod platform {
     use super::ProcessNode;
     use super::ProcessStats;
+    use crate::jdk::run_tool;
     use crate::{ApiError, ApiResult};
-    use std::path::PathBuf;
-    use std::process::Command;
+    use std::path::{Path, PathBuf};
+    use std::time::Duration;
+
+    /// 通过 `ps` 取输出。复用 `jdk::run_tool` 的 ECHILD 容忍逻辑：同进程的
+    /// Dart VM 回收子进程后退出状态不可得，但只要 stdout 有内容就仍可解析。
+    fn run_ps(args: &[&str], timeout: Duration) -> ApiResult<String> {
+        let args: Vec<String> = args.iter().map(|arg| (*arg).to_string()).collect();
+        let output = run_tool(Path::new("ps"), &args, timeout)?;
+        if !output.success && output.stdout.trim().is_empty() {
+            let summary = output.error_summary();
+            return Err(ApiError::new(
+                "tool_failed",
+                if summary.is_empty() {
+                    "ps 未返回任何进程信息".to_string()
+                } else {
+                    format!("ps 执行失败：{summary}")
+                },
+            ));
+        }
+        Ok(output.stdout)
+    }
 
     pub fn process_table() -> Vec<ProcessNode> {
-        let mut result = Vec::new();
-        let Ok(output) = Command::new("ps")
-            .args(["-axo", "pid=,ppid=,comm="])
-            .output()
-        else {
-            return result;
+        let Ok(text) = run_ps(&["-axo", "pid=,ppid=,comm="], Duration::from_secs(5)) else {
+            return Vec::new();
         };
-        if !output.status.success() {
-            return result;
-        }
-        for line in String::from_utf8_lossy(&output.stdout).lines() {
+        let mut result = Vec::new();
+        for line in text.lines() {
             let line = line.trim();
             let mut fields = line.splitn(3, char::is_whitespace);
             let Some(pid) = fields.next().and_then(|value| value.parse::<u32>().ok()) else {
@@ -407,14 +421,9 @@ mod platform {
     }
 
     pub fn process_image(pid: u32) -> Option<PathBuf> {
-        let output = Command::new("ps")
-            .args(["-p", &pid.to_string(), "-o", "comm="])
-            .output()
-            .ok()?;
-        if !output.status.success() {
-            return None;
-        }
-        let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        let pid_text = pid.to_string();
+        let text = run_ps(&["-p", &pid_text, "-o", "comm="], Duration::from_secs(3)).ok()?;
+        let path = text.trim().to_string();
         if path.is_empty() {
             None
         } else {
@@ -437,17 +446,20 @@ mod platform {
     }
 
     pub fn process_stats(pid: u32) -> ApiResult<ProcessStats> {
-        let output = Command::new("ps")
-            .args(["-p", &pid.to_string(), "-o", "time=,rss="])
-            .output()
-            .map_err(|e| ApiError::new("process_not_found", format!("无法执行 ps：{e}")))?;
-        if !output.status.success() {
-            return Err(ApiError::new(
+        let pid_text = pid.to_string();
+        let text = run_ps(
+            &["-p", &pid_text, "-o", "time=,rss="],
+            Duration::from_secs(3),
+        )
+        .map_err(|error| {
+            ApiError::new(
                 "process_not_found",
-                format!("无法读取进程 {pid}，实例可能已停止或 PID 已变化"),
-            ));
-        }
-        let text = String::from_utf8_lossy(&output.stdout);
+                format!(
+                    "无法读取进程 {pid}，实例可能已停止或 PID 已变化（{}）",
+                    error.message
+                ),
+            )
+        })?;
         let mut fields = text.split_whitespace();
         let cpu = fields.next().map(parse_ps_time).unwrap_or(0.0);
         let rss_kb: f64 = fields.next().and_then(|v| v.parse().ok()).unwrap_or(0.0);
