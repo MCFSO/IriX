@@ -35,6 +35,7 @@ flowchart LR
     rust_file_ops["xmc_file_ops<br/>dylib"]
     rust_nbt["xmc_nbt<br/>dylib"]
     rust_orchestrator["xmc_orchestrator<br/>dylib"]
+    rust_perf_monitor["xmc_perf_monitor<br/>dylib"]
     rust_plugin_host["xmc_plugin_host<br/>dylib"]
     rust_vector_store["xmc_vector_store<br/>dylib"]
   end
@@ -46,7 +47,6 @@ flowchart LR
     direction TB
     rust_devlog["xmc_devlog<br/>dylib"]
     rust_logger["xmc_logger<br/>dylib"]
-    rust_perf_monitor["xmc_perf_monitor<br/>dylib"]
     rust_time["xmc_time<br/>dylib"]
     rust_time_base["xmc_time_base<br/>rlib"]
   end
@@ -146,7 +146,7 @@ flowchart TB
     ext_nya_globalslb_net["nya.globalslb.net"]
     ext_update_mcfso_org["update.mcfso.org"]
   end
-  l10n["AppLocalizations<br/>en / zh · 1721 keys<br/>（gen-l10n 生成）"]
+  l10n["AppLocalizations<br/>en / zh · 1858 keys<br/>（gen-l10n 生成）"]
   svc_adb_bridge -->|stdin/stdout| proc_child
   svc_ai -->|FFI| rust2_http_client
   svc_ai -->|SQL| store_sqlite
@@ -287,9 +287,9 @@ flowchart TB
 | --- | --- |
 | 语言 | en / zh |
 | 模板 | `app_zh.arb` |
-| 文案 key 总数 | 1721 |
-| 代码引用到的 key | 1693 |
-| 暂未被引用 | 28（`dart tool/l10n_check.dart unused` 可列出） |
+| 文案 key 总数 | 1858 |
+| 代码引用到的 key | 1826 |
+| 暂未被引用 | 32（`dart tool/l10n_check.dart unused` 可列出） |
 | 一致性校验 | `dart tool/l10n_check.dart`（CI 步骤） |
 
 详见 [localization.md](localization.md)。
