@@ -1,0 +1,111 @@
+name: Attach Release Assets
+
+# 手动把某个版本的打包产物挂到 GitHub Release：
+# - 安装包来自 Package 工作流（*-packages），便携包来自 Build and Test 工作流
+#   （*-build）；由 Runner 在 GitHub 内网拉取 artifact，避免本机跨洋下载几十 MB；
+# - 按 OTA 资产命名约定 irix-<版本>-<平台>-<架构>.<ext> 重命名后上传；
+# - 校验和与大小写入 job summary（GitHub 也会为每个资产生成 sha256 digest）。
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, e.g. Stable-v1.4.0'
+        required: true
+      version:
+        description: 'Version without v prefix, e.g. 1.4.0'
+        required: true
+      package_run_id:
+        description: 'Package workflow run id (installers)'
+        required: true
+      build_run_id:
+        description: 'Build and Test workflow run id (portable archives)'
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  attach:
+    name: Attach assets to ${{ inputs.tag }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download package artifacts
+        uses: actions/download-artifact@v5
+        with:
+          path: artifacts/packages
+          pattern: '*-packages'
+          run-id: ${{ inputs.package_run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v5
+        with:
+          path: artifacts/builds
+          pattern: '*-build'
+          run-id: ${{ inputs.build_run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: List artifacts
+        run: find artifacts -maxdepth 4 -type f -printf '%s\t%p\n' | sort -k2 | head -60
+
+      - name: Prepare release files
+        run: |
+          set -euo pipefail
+          VERSION='${{ inputs.version }}'
+          mkdir -p release
+
+          copy_one() {
+            local dir="$1" pattern="$2" dest="$3"
+            local found
+            found="$(find "$dir" -maxdepth 4 -type f -name "$pattern" | head -n 1)"
+            if [ -z "$found" ]; then
+              echo "::error::no file matching $pattern under $dir"
+              exit 1
+            fi
+            cp "$found" "release/$dest"
+            echo "$found -> release/$dest"
+          }
+
+          copy_one artifacts/packages/windows-packages '*.exe'    "irix-${VERSION}-windows-x64.exe"
+          copy_one artifacts/packages/windows-packages '*.msix'   "irix-${VERSION}-windows-x64.msix"
+          copy_one artifacts/packages/linux-packages   '*.AppImage' "irix-${VERSION}-linux-x64.AppImage"
+          copy_one artifacts/packages/linux-packages   '*.deb'    "irix-${VERSION}-linux-x64.deb"
+          copy_one artifacts/packages/linux-packages   '*.rpm'    "irix-${VERSION}-linux-x64.rpm"
+          copy_one artifacts/packages/macos-packages   '*.dmg'    "irix-${VERSION}-macOS-arm64.dmg"
+
+          # 便携包：完整应用目录。Windows/Linux 平铺解包，macOS 根目录为 lrix.app；
+          # artifact 下载后文件权限为 644，macOS 需补回主可执行位。
+          (cd artifacts/builds/windows-build && zip -rq "../../../release/irix-${VERSION}-windows-x64.zip" .)
+          (cd artifacts/builds/linux-build   && zip -rq "../../../release/irix-${VERSION}-linux-x64.zip" .)
+          chmod +x artifacts/builds/macos-build/lrix.app/Contents/MacOS/* 2>/dev/null || true
+          (cd artifacts/builds/macos-build && zip -rqy "../../../release/irix-${VERSION}-macOS-arm64.zip" .)
+
+          (cd release && sha256sum * > "SHA256SUMS-${VERSION}.txt")
+          ls -l release
+          echo '--- SHA256SUMS ---'
+          cat "release/SHA256SUMS-${VERSION}.txt"
+
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" release/irix-* --repo "${{ github.repository }}" --clobber
+
+      - name: Write summary
+        run: |
+          set -euo pipefail
+          {
+            echo "### ${{ inputs.tag }} release assets"
+            echo
+            echo '| File | Size | SHA-256 |'
+            echo '|------|------|---------|'
+            while read -r hash name; do
+              size=$(stat -c %s "release/$name")
+              printf '| %s | %s | `%s` |\n' "$name" "$(numfmt --to=iec --suffix=B --format='%.1f' "$size")" "$hash"
+            done < "release/SHA256SUMS-${{ inputs.version }}.txt"
+          } >> "$GITHUB_STEP_SUMMARY"
