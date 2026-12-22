@@ -3,8 +3,10 @@ display_name: X Minecraft Server Launcher
 # BUILD/<name>-<version>-<release>-build，而 fastforge 0.6.13 的 spec 模板在
 # %install 里用相对路径 `cp -r irix/*`（假定当前目录是 %{_builddir}）。
 # 在 spec 头部覆盖构建脚本前导，把工作目录固定回 %{_builddir}，恢复旧版 rpm 的行为。
+# 用 %define（延迟展开）而不是 %global（定义时展开）：spec 顶部的 %global 在
+# 部分 rpm 版本里展开时 _builddir 还没有值，会退化成裸 `cd`（回到 $HOME）。
 spec_macros:
-  - '%global ___build_pre umask 022; cd %{_builddir}'
+  - '%define ___build_pre set -x; umask 022; cd %{_builddir}'
 
 summary: A Flutter application for managing Minecraft servers.
 group: Applications/System
