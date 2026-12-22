@@ -17,6 +17,7 @@ import '../services/download_settings.dart';
 import '../services/instance_store.dart';
 import '../services/jvm/jvm_command_sync.dart';
 import '../services/log_persistence.dart';
+import '../services/jvm/jvm_args.dart';
 import '../services/process_registry.dart';
 import '../services/server_process.dart';
 import '../services/time_service.dart';
@@ -539,11 +540,18 @@ class AppState extends ChangeNotifier {
   /// 新进程启动后需重新注册管理器并挂载新的退出监听。
   /// Docker 实例：`docker restart`，状态由轮询器同步。
   /// 若重启过程中 start 失败，重置状态为已关闭并清理管理器。
-  Future<void> restartInstance(String id) async {
+  ///
+  /// [enableNmt] 为 true 时仅本次重启临时追加 NMT 参数（见
+  /// [ServerProcessManager.restart]），不会修改持久化的启动命令；重启完成后
+  /// 新 PID 通过 notifyListeners 推送给性能页，由其重新探测并读取 NMT 数据。
+  Future<void> restartInstance(String id, {bool enableNmt = false}) async {
     final instance = _instanceById(id);
     if (instance == null) return;
 
     if (instance.runMode == RunMode.docker) {
+      if (enableNmt) {
+        throw StateError('Docker 实例不支持以 NMT 重启；该诊断仅适用于本机原生实例');
+      }
       instance.status = InstanceStatus.restarting;
       notifyListeners();
       try {
@@ -559,13 +567,22 @@ class AppState extends ChangeNotifier {
     }
 
     final manager = _managers[id];
-    if (manager == null) return;
+    if (manager == null) {
+      if (enableNmt) {
+        throw StateError('实例当前未在运行，无法以 NMT 重启');
+      }
+      return;
+    }
+
+    if (enableNmt && !JvmArgs.canInjectNmt(instance.startCommand)) {
+      throw StateError('当前启动命令首项不是 java，无法在重启时追加 NMT 启动参数');
+    }
 
     instance.status = InstanceStatus.restarting;
     notifyListeners();
 
     try {
-      await manager.restart();
+      await manager.restart(enableNmt: enableNmt);
     } catch (e) {
       instance.status = InstanceStatus.stopped;
       _managers.remove(id);

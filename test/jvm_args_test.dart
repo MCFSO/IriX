@@ -265,6 +265,82 @@ void main() {
     });
   });
 
+  group('JvmArgs NMT 临时注入', () {
+    test('enableNmt 在 -jar 前追加 summary 参数', () {
+      final cmd = JvmArgs.inject(
+        'java -jar server.jar nogui',
+        maxMemoryMb: 1024,
+        preset: JvmPreset.none,
+        enableNmt: true,
+      );
+      expect(
+        cmd,
+        'java -Xms1024M -Xmx1024M -XX:NativeMemoryTracking=summary -jar server.jar nogui',
+      );
+      expect(JvmArgs.nmtSummaryFlag, '-XX:NativeMemoryTracking=summary');
+    });
+
+    test('已显式启用 summary/detail 时不重复追加', () {
+      final detail = JvmArgs.inject(
+        'java -XX:NativeMemoryTracking=detail -jar server.jar',
+        maxMemoryMb: null,
+        preset: JvmPreset.none,
+        enableNmt: true,
+      );
+      expect(detail, 'java -XX:NativeMemoryTracking=detail -jar server.jar');
+      final summary = JvmArgs.inject(
+        'java -XX:NativeMemoryTracking=summary -jar server.jar',
+        maxMemoryMb: null,
+        preset: JvmPreset.none,
+        enableNmt: true,
+      );
+      expect(summary, 'java -XX:NativeMemoryTracking=summary -jar server.jar');
+    });
+
+    test('已有 off 时替换为 summary 而不是叠加两个参数', () {
+      final cmd = JvmArgs.inject(
+        'java -XX:NativeMemoryTracking=off -Xmx1G -jar server.jar',
+        maxMemoryMb: null,
+        preset: JvmPreset.none,
+        enableNmt: true,
+      );
+      expect(cmd.contains('-XX:NativeMemoryTracking=off'), isFalse);
+      expect('-XX:NativeMemoryTracking=summary'.allMatches(cmd).length, 1);
+      expect(cmd.startsWith('java -XX:NativeMemoryTracking=summary'), isTrue);
+    });
+
+    test('非 java 命令不注入，并标记不可注入', () {
+      const original = './start.sh';
+      expect(JvmArgs.canInjectNmt(original), isFalse);
+      expect(JvmArgs.canInjectNmt('java -jar server.jar'), isTrue);
+      final cmd = JvmArgs.inject(
+        original,
+        maxMemoryMb: null,
+        preset: JvmPreset.none,
+        enableNmt: true,
+      );
+      expect(cmd, original);
+    });
+
+    test('JvmArgs.resolve 透传 enableNmt', () async {
+      const gib = 1024 * 1024 * 1024;
+      const memory = SystemMemoryInfo(
+        totalBytes: 16 * gib,
+        availableBytes: 8 * gib,
+        source: 'test',
+      );
+      final plan = await JvmArgs.resolve(
+        makeInstance(memoryAuto: false),
+        memory: memory,
+        enableNmt: true,
+      );
+      expect(
+        plan.command,
+        'java -XX:NativeMemoryTracking=summary -jar server.jar nogui',
+      );
+    });
+  });
+
   group('ServerInstance JVM 字段', () {
     test('序列化往返保留设置', () {
       final instance = makeInstance(

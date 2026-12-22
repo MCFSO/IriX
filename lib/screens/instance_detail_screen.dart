@@ -427,6 +427,12 @@ class _InstanceDetailScreenState extends State<InstanceDetailScreen> {
                           isDocker: instance.runMode == RunMode.docker,
                           pid: processPid,
                           runtimeHint: _javaRuntimeHint(instance),
+                          rootPath: instance.rootPath,
+                          startCommand: instance.startCommand,
+                          onRestartWithNmt: () => _appState.restartInstance(
+                            widget.instanceId,
+                            enableNmt: true,
+                          ),
                         ),
                       // Tab 7: 设置 — 实例名称 + 启动命令
                       _SettingsTab(

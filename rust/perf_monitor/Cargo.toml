@@ -10,6 +10,8 @@ crate-type = ["cdylib", "rlib"]
 libc = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# JDK tool jar / .jmod 读取（用于定位并解析 Java class 文件）
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-ng"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
@@ -17,4 +19,5 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Threading",
     "Win32_System_ProcessStatus",
     "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_LibraryLoader",
 ] }

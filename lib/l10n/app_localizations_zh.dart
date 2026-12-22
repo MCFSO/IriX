@@ -5598,6 +5598,459 @@ class AppLocalizationsZh extends AppLocalizations {
   String get perf_liveRefresh => '每 2 秒刷新';
 
   @override
+  String get perf_diagTitle => '诊断工具箱';
+
+  @override
+  String get perf_diagDescription =>
+      '通过 JDK Attach 读取 JVM 内部诊断信息：Java 字节码、线程转储、堆对象直方图与 VM 运行状态。全部在后台执行，不注入代理、不重启实例。';
+
+  @override
+  String get perf_diagTabBytecode => 'Java 字节码';
+
+  @override
+  String get perf_diagTabThreads => '线程转储';
+
+  @override
+  String get perf_diagTabHistogram => '堆直方图';
+
+  @override
+  String get perf_diagTabVm => 'VM 信息';
+
+  @override
+  String get perf_diagTabCounters => '性能计数器';
+
+  @override
+  String get perf_diagCounterHint =>
+      '通过 PerfCounter.print 读取 JVM 内部性能计数器，按命名空间分组，可搜索过滤。';
+
+  @override
+  String get perf_diagCounterSearchHint => '过滤计数器名称或值…';
+
+  @override
+  String get perf_diagCounterEmpty => '没有匹配的性能计数器。';
+
+  @override
+  String perf_diagCounterCount(int count) {
+    return '$count 个计数器';
+  }
+
+  @override
+  String perf_diagCounterShown(int shown, int total) {
+    return '显示 $shown / $total 个';
+  }
+
+  @override
+  String get perf_diagVmSystemProps => '系统属性';
+
+  @override
+  String get perf_diagVmNativeMemory => '内存拆解';
+
+  @override
+  String get perf_diagVmOsMemory => '进程内存（OS）';
+
+  @override
+  String get perf_diagVmOsRss => '工作集 RSS';
+
+  @override
+  String get perf_diagVmOsPeakRss => '峰值工作集';
+
+  @override
+  String get perf_diagVmOsVirtual => '虚拟地址空间';
+
+  @override
+  String get perf_diagVmOsCommit => '提交内存';
+
+  @override
+  String get perf_diagVmOsPeakCommit => '峰值提交';
+
+  @override
+  String get perf_diagVmOsSwap => '交换区';
+
+  @override
+  String get perf_diagVmOsPageFaults => '缺页次数';
+
+  @override
+  String get perf_diagVmMemoryRegions => 'JVM 已知内存区域';
+
+  @override
+  String get perf_diagVmJavaHeap => 'Java 堆';
+
+  @override
+  String get perf_diagVmMetaspaceNonClass => 'Metaspace（非 Class）';
+
+  @override
+  String get perf_diagVmMetaspaceClass => 'Class Space';
+
+  @override
+  String perf_diagVmUsedCommitted(String used, String committed) {
+    return '已用 $used · 已提交 $committed';
+  }
+
+  @override
+  String perf_diagVmUsedCapacity(String used, String capacity) {
+    return '已用 $used · 容量 $capacity';
+  }
+
+  @override
+  String perf_diagVmMetaspaceLoaders(int loaders, int classes, int shared) {
+    return '$loaders 个加载器 · $classes 个类（共享 $shared）';
+  }
+
+  @override
+  String perf_diagVmMetaspaceReserved(String reserved) {
+    return '保留 $reserved';
+  }
+
+  @override
+  String perf_diagVmCodeCacheDetail(int nmethods, int blobs, int adapters) {
+    return 'nmethods $nmethods · blobs $blobs · adapters $adapters';
+  }
+
+  @override
+  String perf_diagVmNmtOn(String reserved, String committed) {
+    return 'NMT 已开启 · 保留 $reserved · 提交 $committed';
+  }
+
+  @override
+  String get perf_diagVmNmtOff =>
+      '当前 JVM 未开启 NMT；以上为 OS 与 JVM 已知区域的实际占用。NMT 不能在运行时热开启，可点击下方「以 NMT 重启…」：应用会为本次启动临时追加 -XX:NativeMemoryTracking=summary 并重启实例，重启后自动按新 PID 读取线程栈、GC、编译器、内部等完整分类。';
+
+  @override
+  String get perf_diagVmNmtCategories => 'NMT 分类';
+
+  @override
+  String perf_diagVmNmtReserved(String reserved) {
+    return '保留 $reserved';
+  }
+
+  @override
+  String perf_diagVmNmtCommitted(String committed) {
+    return '提交 $committed';
+  }
+
+  @override
+  String get perf_diagVmSaveSnapshot => '保存内存快照';
+
+  @override
+  String get perf_diagVmSavingSnapshot => '正在保存快照…';
+
+  @override
+  String perf_diagVmSnapshotSaved(String path) {
+    return '快照已保存：$path';
+  }
+
+  @override
+  String perf_diagVmSnapshotFailed(String error) {
+    return '保存快照失败：$error';
+  }
+
+  @override
+  String get perf_diagNmtRestart => '以 NMT 重启…';
+
+  @override
+  String get perf_diagNmtRestarting => '正在以 NMT 重启…';
+
+  @override
+  String get perf_diagNmtRestartTitle => '以 NMT 重启实例？';
+
+  @override
+  String get perf_diagNmtRestartDescription =>
+      '将向本次启动临时追加 -XX:NativeMemoryTracking=summary 并重启实例。重启期间服务器会中断，玩家将断开连接；该参数仅本次启动生效，不会写入启动命令。';
+
+  @override
+  String get perf_diagNmtRestartSaveSnapshot => '重启前保存内存快照';
+
+  @override
+  String get perf_diagNmtRestartSaveSnapshotHint =>
+      '保存到实例性能目录的 nmt 子目录，便于重启后对比。';
+
+  @override
+  String get perf_diagNmtRestartConfirm => '重启';
+
+  @override
+  String get perf_diagNmtRestartConfirmSave => '保存并重启';
+
+  @override
+  String get perf_diagNmtRestartUnsupported =>
+      '当前启动命令首项不是 java，无法追加 NMT 参数；仅支持以 java 直接启动的实例（如 java -jar ...）。';
+
+  @override
+  String get perf_diagNmtRestartWaiting => '正在以 NMT 重启，等待新的 JVM 进程…';
+
+  @override
+  String get perf_diagNmtRestartReloading => '新进程已启动，正在读取内存数据…';
+
+  @override
+  String get perf_diagNmtRestartLoaded => '已以 NMT 重启并读取内存拆解数据';
+
+  @override
+  String get perf_diagNmtRestartNotEnabled =>
+      '重启完成，但目标 JVM 未报告 NMT 已启用；请检查启动命令与 JDK 版本。';
+
+  @override
+  String perf_diagNmtRestartFailed(String error) {
+    return '以 NMT 重启失败：$error';
+  }
+
+  @override
+  String get perf_errorHiddenClassUnavailable => '隐藏类 / 内存类字节码不可用';
+
+  @override
+  String get perf_diagVmNativeMemoryDisabled =>
+      '未启用 Native Memory Tracking；在启动参数加入 -XX:NativeMemoryTracking=summary 后可查看。';
+
+  @override
+  String get perf_diagVmCompiler => 'JIT 编译统计';
+
+  @override
+  String perf_diagVmCompilerSummary(int compiled, int failed, int invalid) {
+    return '已编译 $compiled · 失败 $failed · 无效 $invalid';
+  }
+
+  @override
+  String perf_diagVmCompilerTime(String time) {
+    return '编译耗时 $time';
+  }
+
+  @override
+  String perf_diagVmCompilerFailedMethod(String method) {
+    return '最近失败方法 $method';
+  }
+
+  @override
+  String perf_diagVmHeapUsed(String used, String total) {
+    return '堆已用 $used / 总量 $total';
+  }
+
+  @override
+  String perf_diagVmPropsCount(int count) {
+    return '$count 项';
+  }
+
+  @override
+  String get perf_diagNeedLive =>
+      '实例运行并连接 JDK Attach 后才能采集该诊断信息；字节码读取在实例停止后仍可使用。';
+
+  @override
+  String get perf_diagRefresh => '重新采集';
+
+  @override
+  String get perf_diagLoading => '正在采集诊断数据…';
+
+  @override
+  String perf_diagThreadsSummary(int total) {
+    return '$total 个线程';
+  }
+
+  @override
+  String perf_diagThreadsDeadlock(int count) {
+    return '检测到 $count 个死锁';
+  }
+
+  @override
+  String get perf_diagThreadsNoDeadlock => '未检测到死锁';
+
+  @override
+  String get perf_diagThreadsHint =>
+      '由 jcmd Thread.print -l 采集，包含线程栈、锁与 ownable synchronizer。';
+
+  @override
+  String get perf_diagThreadDaemon => '守护线程';
+
+  @override
+  String perf_diagThreadPriority(int value) {
+    return '优先级 $value';
+  }
+
+  @override
+  String perf_diagThreadFrames(int count) {
+    return '$count 个栈帧';
+  }
+
+  @override
+  String get perf_diagThreadLocks => '锁与同步器';
+
+  @override
+  String get perf_diagThreadStateRunnable => '运行';
+
+  @override
+  String get perf_diagThreadStateBlocked => '阻塞';
+
+  @override
+  String get perf_diagThreadStateWaiting => '等待';
+
+  @override
+  String get perf_diagThreadStateTimedWaiting => '限时等待';
+
+  @override
+  String get perf_diagThreadStateOther => '其他';
+
+  @override
+  String perf_diagHistogramSummary(int classes, int instances) {
+    return '$classes 个类 · $instances 个实例';
+  }
+
+  @override
+  String perf_diagHistogramBytes(String bytes) {
+    return '实例总大小 $bytes';
+  }
+
+  @override
+  String get perf_diagHistogramHint =>
+      '使用 GC.class_histogram -all 采集，不触发 Full GC；按对象占用字节数排序。';
+
+  @override
+  String get perf_diagHistogramEmpty => '没有读取到堆对象直方图。';
+
+  @override
+  String perf_diagHistogramTruncated(int count) {
+    return '仅展示前 $count 个类';
+  }
+
+  @override
+  String get perf_diagVmVersion => 'JVM 版本';
+
+  @override
+  String get perf_diagVmUptime => '运行时长';
+
+  @override
+  String get perf_diagVmFlags => 'JVM 启动参数';
+
+  @override
+  String get perf_diagVmCommand => '启动命令';
+
+  @override
+  String get perf_diagVmHeap => 'GC 堆信息';
+
+  @override
+  String get perf_diagVmClasses => '类加载统计';
+
+  @override
+  String perf_diagVmClassesSummary(int loaded, int unloaded) {
+    return '已加载 $loaded 个类 · 已卸载 $unloaded 个';
+  }
+
+  @override
+  String perf_diagVmClassBytes(String loaded, String time) {
+    return '类元数据 $loaded · 类加载耗时 $time';
+  }
+
+  @override
+  String get perf_diagVmCodeCache => '代码缓存';
+
+  @override
+  String get perf_diagVmClassloaders => '类加载器统计';
+
+  @override
+  String get perf_diagVmToolchain => 'JDK 工具链';
+
+  @override
+  String get perf_diagBytecodeClassLabel => '类名';
+
+  @override
+  String get perf_diagBytecodeMethodLabel => '方法（可选）';
+
+  @override
+  String get perf_diagBytecodeLineLabel => '行号（可选）';
+
+  @override
+  String get perf_diagBytecodeClassHint =>
+      '例如 com.example.MyServer 或 java.lang.String';
+
+  @override
+  String get perf_diagBytecodeLoad => '读取字节码';
+
+  @override
+  String get perf_diagBytecodeLoading => '正在定位 class 文件并反汇编…';
+
+  @override
+  String get perf_diagBytecodeMissingClass => '请输入要读取的 Java 类名。';
+
+  @override
+  String perf_diagBytecodeOrigin(String origin) {
+    return '来源：$origin';
+  }
+
+  @override
+  String perf_diagBytecodeClassSummary(String name, String version, int major) {
+    return '$name · Java $version（major $major）';
+  }
+
+  @override
+  String perf_diagBytecodeSource(String file) {
+    return '源文件 $file';
+  }
+
+  @override
+  String perf_diagBytecodeExtends(String name) {
+    return '继承 $name';
+  }
+
+  @override
+  String get perf_diagBytecodeMethod => '方法';
+
+  @override
+  String get perf_diagBytecodeMethodPicker => '切换重载方法';
+
+  @override
+  String perf_diagBytecodeMeta(int stack, int locals, int length, int count) {
+    return 'max_stack $stack · max_locals $locals · $length 字节 · $count 条指令';
+  }
+
+  @override
+  String get perf_diagBytecodeCopy => '复制反汇编';
+
+  @override
+  String get perf_diagBytecodeCopied => '已复制反汇编文本';
+
+  @override
+  String get perf_diagBytecodeNoMethod => '未指定方法；请从上方方法列表选择要查看的方法。';
+
+  @override
+  String get perf_diagBytecodeNoMethods => '该类没有可反汇编的方法。';
+
+  @override
+  String get perf_diagBytecodeNoCode => '该方法没有 Code 属性（native 或 abstract）。';
+
+  @override
+  String get perf_diagBytecodeExcTable => '异常表';
+
+  @override
+  String get perf_diagBytecodeLocals => '局部变量表';
+
+  @override
+  String get perf_diagBytecodeLines => '行号表';
+
+  @override
+  String get perf_diagBytecodeFields => '字段';
+
+  @override
+  String get perf_diagBytecodeNoFields => '该类没有字段。';
+
+  @override
+  String perf_diagBytecodeMatchLine(int line) {
+    return '按行号 $line 匹配方法';
+  }
+
+  @override
+  String get perf_diagBytecodeInspect => '查看字节码';
+
+  @override
+  String get perf_errorClassNotFound => '找不到该类的字节码文件';
+
+  @override
+  String get perf_errorMethodNotFound => '类中找不到指定的方法';
+
+  @override
+  String get perf_errorClassTooLarge => 'class 文件超过大小上限';
+
+  @override
+  String get perf_errorBytecodeFailed => 'Java class 文件解析或反汇编失败';
+
+  @override
+  String get perf_errorUnsupportedDiagnostics => '当前性能监测器实现不支持该诊断功能';
+
+  @override
   String get perf_waitingTitle => '等待实例运行';
 
   @override
@@ -5671,6 +6124,35 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get perf_metricGcHint => '启动以来累计';
+
+  @override
+  String get perf_metricMetaspace => '元空间';
+
+  @override
+  String get perf_metricMetaspaceHint => 'Metaspace 已用';
+
+  @override
+  String get perf_metricYoungGc => 'Young GC';
+
+  @override
+  String perf_metricYoungGcDetail(int count) {
+    return '共 $count 次回收';
+  }
+
+  @override
+  String get perf_metricYoungGcHint => '新生代回收累计暂停';
+
+  @override
+  String get perf_metricFullGc => 'Full GC';
+
+  @override
+  String get perf_metricFullGcHint => '老年代 / 整堆回收累计暂停';
+
+  @override
+  String get perf_metricConcurrentGc => '并发 GC';
+
+  @override
+  String get perf_metricConcurrentGcHint => '并发周期累计耗时';
 
   @override
   String get perf_metricThreads => '线程数';
@@ -5765,6 +6247,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get perf_analysisNoAllocations => '本次记录没有采集到对象分配样本。';
+
+  @override
+  String perf_analysisMaxGcPause(String time) {
+    return '最大 GC 暂停 $time';
+  }
+
+  @override
+  String perf_analysisThreadsActive(int count) {
+    return '活跃线程 $count';
+  }
+
+  @override
+  String perf_analysisHeapUsed(String value) {
+    return '堆使用 $value';
+  }
 
   @override
   String get perf_hotMethodsTitle => '热点方法';

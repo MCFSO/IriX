@@ -2,7 +2,9 @@
 //
 // 该页面只做调度与展示：实时采样、JFR 录制/停止、jstat 解析、JFR 聚合都在
 // Rust xmc_perf_monitor 中完成，且由 PerformanceMonitorService 放到后台 isolate
-// 调用。这里不修改 Java 进程的启动参数，也不执行停止/重启实例的操作。
+// 调用。常规诊断不修改 Java 进程的启动参数、不停止/重启实例；唯一的例外是
+// 「以 NMT 重启」：用户显式确认后由上层 AppState 执行一次带
+// -XX:NativeMemoryTracking=summary 的重启（不写回启动命令）。
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -10,42 +12,20 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../l10n/app_localizations.dart';
+import '../services/java/java_launcher.dart';
+import '../services/performance_monitor/performance_monitor_errors.dart';
 import '../services/performance_monitor/performance_monitor_models.dart';
 import '../services/performance_monitor/performance_monitor_service.dart';
 import '../services/time_service.dart';
 import '../utils/apple_widgets.dart';
+import 'performance_bytecode_panel.dart';
+import 'performance_diagnostics_views.dart';
+export '../services/performance_monitor/performance_monitor_errors.dart'
+    show performanceMonitorErrorText;
 
 const List<int> _recordingDurations = <int>[15, 30, 60, 120];
 const int _historyLimit = 40;
 const Duration _pollInterval = Duration(seconds: 2);
-
-/// 将 Rust/服务错误转换为当前语言的提示；未知错误回退为通用文案。
-String performanceMonitorErrorText(AppLocalizations l, Object error) {
-  String base;
-  String detail = '';
-  if (error is PerformanceMonitorException) {
-    detail = error.detail.trim();
-    base = switch (error.code) {
-      'invalid_arguments' => l.perf_errorInvalidArguments,
-      'process_not_found' => l.perf_errorProcessNotFound,
-      'tools_not_found' => l.perf_errorToolsNotFound,
-      'jdk_too_old' => l.perf_errorJdkTooOld,
-      'tool_timeout' => l.perf_errorToolTimeout,
-      'tool_failed' => l.perf_errorToolFailed,
-      'recording_not_found' => l.perf_errorRecordingNotFound,
-      'analysis_failed' => l.perf_errorAnalysisFailed,
-      'jmc_not_found' => l.perf_errorJmcNotFound,
-      'io_error' => l.perf_errorIo,
-      'internal_error' => l.perf_errorInternal,
-      'invalid_response' => l.perf_errorInvalidResponse,
-      _ => l.perf_errorGeneric,
-    };
-  } else {
-    base = l.perf_errorGeneric;
-    detail = error.toString().trim();
-  }
-  return detail.isEmpty ? base : '$base：$detail';
-}
 
 /// 紧凑的二进制单位格式（B / KB / MB / GB）。
 String formatPerfBytes(int bytes) {
@@ -106,6 +86,10 @@ class InstancePerformanceTab extends StatefulWidget {
     required this.pid,
     this.runtimeHint,
     this.operations,
+    this.rootPath,
+    this.startCommand,
+    this.onRestartWithNmt,
+    this.nmtSnapshotSaver,
   });
 
   final String instanceId;
@@ -118,6 +102,17 @@ class InstancePerformanceTab extends StatefulWidget {
 
   /// 测试可注入假实现；生产环境为 Rust FFI 实现。
   final PerformanceMonitorOperations? operations;
+
+  /// 实例根目录与启动命令；用于离线读取 class 字节码（jar / classpath / mods）。
+  final String? rootPath;
+  final String? startCommand;
+
+  /// 以 NMT 重启实例（通常由详情页绑定到 `AppState.restartInstance(..., enableNmt: true)`）。
+  /// 为空时不显示「以 NMT 重启」入口（仅展示与保存内存快照）。
+  final Future<void> Function()? onRestartWithNmt;
+
+  /// 内存快照落盘实现；为空时使用 [PerformanceMonitorService.saveNmtSnapshot]。
+  final NmtSnapshotSaver? nmtSnapshotSaver;
 
   @override
   State<InstancePerformanceTab> createState() => _InstancePerformanceTabState();
@@ -153,6 +148,13 @@ class _InstancePerformanceTabState extends State<InstancePerformanceTab> {
 
   PerformanceMonitorOperations get _ops =>
       widget.operations ?? PerformanceMonitorService.operations;
+
+  PerformanceDiagnosticsOperations? get _diagOps {
+    final ops = _ops;
+    return ops is PerformanceDiagnosticsOperations
+        ? ops as PerformanceDiagnosticsOperations
+        : null;
+  }
 
   String? get _effectiveRuntimeHint =>
       _probe?.javaExecutable ??
@@ -604,6 +606,42 @@ class _InstancePerformanceTabState extends State<InstancePerformanceTab> {
     );
   }
 
+  Future<BytecodeResult> _loadBytecode({
+    required String className,
+    String? methodName,
+    String? descriptor,
+    int? lineNumber,
+  }) {
+    final ops = _diagOps;
+    if (ops == null) {
+      throw const PerformanceMonitorException(code: 'unsupported_diagnostics');
+    }
+    return ops.readBytecode(
+      className: className,
+      methodName: methodName,
+      descriptor: descriptor,
+      lineNumber: lineNumber,
+      pid: _probe?.pid ?? widget.pid,
+      runtimeHint: _effectiveRuntimeHint,
+      instanceRoot: widget.rootPath,
+      startCommand: widget.startCommand,
+    );
+  }
+
+  Future<void> _openBytecodeDialog({
+    required String className,
+    String? methodName,
+    int? lineNumber,
+  }) {
+    return showBytecodeInspectDialog(
+      context,
+      loader: _loadBytecode,
+      className: className,
+      methodName: methodName,
+      lineNumber: lineNumber,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -634,6 +672,24 @@ class _InstancePerformanceTabState extends State<InstancePerformanceTab> {
                   )
                 else ...[
                   _buildLiveSection(l, theme),
+                  const SizedBox(height: 18),
+                  _DiagnosticsSection(
+                    operations: _diagOps,
+                    probe: _probe,
+                    liveReady: _liveReady,
+                    pid: _probe?.pid ?? widget.pid,
+                    runtimeHint: _effectiveRuntimeHint,
+                    instanceRoot: widget.rootPath,
+                    startCommand: widget.startCommand,
+                    instanceId: widget.instanceId,
+                    onRestartWithNmt: widget.onRestartWithNmt,
+                    nmtSnapshotSaver:
+                        widget.nmtSnapshotSaver ??
+                        PerformanceMonitorService.saveNmtSnapshot,
+                    canRestartWithNmt: JavaLauncher.usesJavaExecutable(
+                      widget.startCommand ?? '',
+                    ),
+                  ),
                   const SizedBox(height: 18),
                   _buildRecordingsSection(l, theme),
                   const SizedBox(height: 18),
@@ -874,6 +930,60 @@ class _InstancePerformanceTabState extends State<InstancePerformanceTab> {
         footnote: l.perf_metricGcHint,
       ),
     );
+    if (snapshot.metaspaceUsedBytes != null) {
+      cards.add(
+        _MetricCard(
+          icon: Icons.layers_outlined,
+          accent: Colors.cyanAccent.shade100,
+          title: l.perf_metricMetaspace,
+          value: formatPerfBytes(snapshot.metaspaceUsedBytes!),
+          footnote: l.perf_metricMetaspaceHint,
+        ),
+      );
+    }
+    if (snapshot.youngGcCount != null || snapshot.youngGcTimeMs != null) {
+      cards.add(
+        _MetricCard(
+          icon: Icons.autorenew_outlined,
+          accent: Colors.orangeAccent.shade100,
+          title: l.perf_metricYoungGc,
+          value: formatPerfMilliseconds(snapshot.youngGcTimeMs ?? 0),
+          detail: snapshot.youngGcCount == null
+              ? null
+              : l.perf_metricYoungGcDetail(snapshot.youngGcCount!),
+          footnote: l.perf_metricYoungGcHint,
+        ),
+      );
+    }
+    if (snapshot.fullGcCount != null || snapshot.fullGcTimeMs != null) {
+      cards.add(
+        _MetricCard(
+          icon: Icons.hourglass_bottom_outlined,
+          accent: Colors.redAccent.shade100,
+          title: l.perf_metricFullGc,
+          value: formatPerfMilliseconds(snapshot.fullGcTimeMs ?? 0),
+          detail: snapshot.fullGcCount == null
+              ? null
+              : l.perf_metricYoungGcDetail(snapshot.fullGcCount!),
+          footnote: l.perf_metricFullGcHint,
+        ),
+      );
+    }
+    if (snapshot.concurrentGcCount != null ||
+        snapshot.concurrentGcTimeMs != null) {
+      cards.add(
+        _MetricCard(
+          icon: Icons.sync_outlined,
+          accent: Colors.lightGreenAccent.shade200,
+          title: l.perf_metricConcurrentGc,
+          value: formatPerfMilliseconds(snapshot.concurrentGcTimeMs ?? 0),
+          detail: snapshot.concurrentGcCount == null
+              ? null
+              : l.perf_metricYoungGcDetail(snapshot.concurrentGcCount!),
+          footnote: l.perf_metricConcurrentGcHint,
+        ),
+      );
+    }
     if (snapshot.threadCount != null) {
       cards.add(
         _MetricCard(
@@ -1154,6 +1264,13 @@ class _InstancePerformanceTabState extends State<InstancePerformanceTab> {
           formatPerfMilliseconds(analysis.gcPauseMs),
         ),
       ),
+      if (analysis.maxGcPauseMs > 0)
+        _SummaryChip(
+          icon: Icons.timelapse_outlined,
+          label: l.perf_analysisMaxGcPause(
+            formatPerfMilliseconds(analysis.maxGcPauseMs),
+          ),
+        ),
       _SummaryChip(
         icon: Icons.data_usage_outlined,
         label: l.perf_analysisAllocationTotal(
@@ -1178,6 +1295,24 @@ class _InstancePerformanceTabState extends State<InstancePerformanceTab> {
           label: l.perf_analysisRssPeak(
             formatPerfBytes(analysis.rssPeakBytes!),
           ),
+        ),
+      );
+    }
+    if (analysis.heapUsedBytes != null) {
+      chips.add(
+        _SummaryChip(
+          icon: Icons.storage_outlined,
+          label: l.perf_analysisHeapUsed(
+            formatPerfBytes(analysis.heapUsedBytes!),
+          ),
+        ),
+      );
+    }
+    if (analysis.threadsActive != null) {
+      chips.add(
+        _SummaryChip(
+          icon: Icons.donut_small_outlined,
+          label: l.perf_analysisThreadsActive(analysis.threadsActive!),
         ),
       );
     }
@@ -1300,6 +1435,16 @@ class _InstancePerformanceTabState extends State<InstancePerformanceTab> {
                 samplesLabel: l.perf_analysisSamples(
                   analysis.topMethods[i].samples,
                 ),
+                onInspect: () {
+                  final hot = analysis.topMethods[i];
+                  unawaited(
+                    _openBytecodeDialog(
+                      className: hot.className,
+                      methodName: hot.methodName,
+                      lineNumber: hot.lineNumber,
+                    ),
+                  );
+                },
               ),
           const SizedBox(height: 22),
           if (analysis.allocationTotalBytes == 0 &&
@@ -1323,7 +1468,18 @@ class _InstancePerformanceTabState extends State<InstancePerformanceTab> {
                   child: Column(
                     children: [
                       for (final item in analysis.topSites)
-                        _AllocationSiteRow(item: item),
+                        _AllocationSiteRow(
+                          item: item,
+                          onInspect: () {
+                            unawaited(
+                              _openBytecodeDialog(
+                                className: item.classMethod,
+                                methodName: item.methodName,
+                                lineNumber: item.lineNumber,
+                              ),
+                            );
+                          },
+                        ),
                     ],
                   ),
                 );
@@ -1352,6 +1508,822 @@ class _InstancePerformanceTabState extends State<InstancePerformanceTab> {
           ),
         ],
       ),
+    );
+  }
+}
+
+enum _DiagTab { bytecode, threads, histogram, vm, counters }
+
+/// 「以 NMT 重启」确认框的选择结果。
+class _NmtRestartDecision {
+  const _NmtRestartDecision({required this.saveSnapshot});
+
+  final bool saveSnapshot;
+}
+
+class _DiagnosticsSection extends StatefulWidget {
+  const _DiagnosticsSection({
+    required this.operations,
+    required this.probe,
+    required this.liveReady,
+    required this.pid,
+    required this.runtimeHint,
+    required this.instanceRoot,
+    required this.startCommand,
+    required this.instanceId,
+    required this.onRestartWithNmt,
+    required this.nmtSnapshotSaver,
+    required this.canRestartWithNmt,
+  });
+
+  final PerformanceDiagnosticsOperations? operations;
+  final PerformanceProbeInfo? probe;
+  final bool liveReady;
+  final int? pid;
+  final String? runtimeHint;
+  final String? instanceRoot;
+  final String? startCommand;
+  final String instanceId;
+  final Future<void> Function()? onRestartWithNmt;
+  final NmtSnapshotSaver nmtSnapshotSaver;
+  final bool canRestartWithNmt;
+
+  @override
+  State<_DiagnosticsSection> createState() => _DiagnosticsSectionState();
+}
+
+class _DiagnosticsSectionState extends State<_DiagnosticsSection> {
+  _DiagTab _tab = _DiagTab.bytecode;
+
+  bool _threadsLoading = false;
+  ThreadDumpResult? _threads;
+  Object? _threadsError;
+  int _threadsGeneration = 0;
+
+  bool _histogramLoading = false;
+  HeapHistogramResult? _histogram;
+  Object? _histogramError;
+  int _histogramGeneration = 0;
+
+  bool _vmLoading = false;
+  VmDiagnostics? _vm;
+  Object? _vmError;
+  int _vmGeneration = 0;
+
+  bool _countersLoading = false;
+  PerfCountersResult? _counters;
+  Object? _countersError;
+  int _countersGeneration = 0;
+
+  bool _savingSnapshot = false;
+  bool _nmtRestartPending = false;
+
+  bool get _canCollect => widget.liveReady && widget.pid != null;
+
+  @override
+  void didUpdateWidget(covariant _DiagnosticsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final changed =
+        oldWidget.pid != widget.pid ||
+        oldWidget.liveReady != widget.liveReady ||
+        oldWidget.runtimeHint != widget.runtimeHint ||
+        oldWidget.instanceRoot != widget.instanceRoot ||
+        oldWidget.startCommand != widget.startCommand;
+    if (!changed) return;
+    _threadsGeneration++;
+    _histogramGeneration++;
+    _vmGeneration++;
+    _countersGeneration++;
+    _threadsLoading = false;
+    _histogramLoading = false;
+    _vmLoading = false;
+    _countersLoading = false;
+    _threads = null;
+    _histogram = null;
+    _vm = null;
+    _counters = null;
+    _threadsError = null;
+    _histogramError = null;
+    _vmError = null;
+    _countersError = null;
+    if (_canCollect) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        // 「以 NMT 重启」后即使当前不在 VM 页签，也立即预取一次 VM 数据以
+        // 结束等待状态并提示 NMT 是否启用；切回 VM 页签时可直接看到结果。
+        if (_nmtRestartPending &&
+            _vm == null &&
+            !_vmLoading &&
+            _vmError == null) {
+          unawaited(_loadVm());
+        }
+        if (_tab != _DiagTab.bytecode) _ensureLoaded(_tab);
+      });
+    }
+  }
+
+  void _selectTab(_DiagTab tab) {
+    if (_tab == tab) return;
+    setState(() => _tab = tab);
+    _ensureLoaded(tab);
+  }
+
+  void _ensureLoaded(_DiagTab tab) {
+    if (!_canCollect) return;
+    switch (tab) {
+      case _DiagTab.bytecode:
+        break;
+      case _DiagTab.threads:
+        if (_threads == null && !_threadsLoading && _threadsError == null) {
+          unawaited(_loadThreads());
+        }
+        break;
+      case _DiagTab.histogram:
+        if (_histogram == null &&
+            !_histogramLoading &&
+            _histogramError == null) {
+          unawaited(_loadHistogram());
+        }
+        break;
+      case _DiagTab.vm:
+        if (_vm == null && !_vmLoading && _vmError == null) {
+          unawaited(_loadVm());
+        }
+        break;
+      case _DiagTab.counters:
+        if (_counters == null && !_countersLoading && _countersError == null) {
+          unawaited(_loadCounters());
+        }
+        break;
+    }
+  }
+
+  Future<BytecodeResult> _loadBytecode({
+    required String className,
+    String? methodName,
+    String? descriptor,
+    int? lineNumber,
+  }) {
+    final ops = widget.operations;
+    if (ops == null) {
+      throw const PerformanceMonitorException(code: 'unsupported_diagnostics');
+    }
+    return ops.readBytecode(
+      className: className,
+      methodName: methodName,
+      descriptor: descriptor,
+      lineNumber: lineNumber,
+      pid: widget.pid,
+      runtimeHint: widget.runtimeHint,
+      instanceRoot: widget.instanceRoot,
+      startCommand: widget.startCommand,
+    );
+  }
+
+  Future<void> _openClassBytecode(HeapHistogramEntry entry) {
+    return showBytecodeInspectDialog(
+      context,
+      loader: _loadBytecode,
+      className: entry.className,
+    );
+  }
+
+  Future<void> _loadThreads() async {
+    final pid = widget.pid;
+    if (!widget.liveReady || pid == null) return;
+    final ops = widget.operations;
+    if (ops == null) {
+      setState(() {
+        _threadsError = const PerformanceMonitorException(
+          code: 'unsupported_diagnostics',
+        );
+        _threadsLoading = false;
+      });
+      return;
+    }
+    final generation = ++_threadsGeneration;
+    setState(() {
+      _threadsLoading = true;
+      _threadsError = null;
+    });
+    try {
+      final result = await ops.diagnoseThreads(
+        pid: pid,
+        runtimeHint: widget.runtimeHint,
+      );
+      if (!mounted || generation != _threadsGeneration) return;
+      setState(() {
+        _threads = result;
+        _threadsLoading = false;
+      });
+    } catch (error) {
+      if (!mounted || generation != _threadsGeneration) return;
+      setState(() {
+        _threadsError = error;
+        _threadsLoading = false;
+      });
+    }
+  }
+
+  Future<void> _loadHistogram() async {
+    final pid = widget.pid;
+    if (!widget.liveReady || pid == null) return;
+    final ops = widget.operations;
+    if (ops == null) {
+      setState(() {
+        _histogramError = const PerformanceMonitorException(
+          code: 'unsupported_diagnostics',
+        );
+        _histogramLoading = false;
+      });
+      return;
+    }
+    final generation = ++_histogramGeneration;
+    setState(() {
+      _histogramLoading = true;
+      _histogramError = null;
+    });
+    try {
+      final result = await ops.diagnoseHeapHistogram(
+        pid: pid,
+        runtimeHint: widget.runtimeHint,
+      );
+      if (!mounted || generation != _histogramGeneration) return;
+      setState(() {
+        _histogram = result;
+        _histogramLoading = false;
+      });
+    } catch (error) {
+      if (!mounted || generation != _histogramGeneration) return;
+      setState(() {
+        _histogramError = error;
+        _histogramLoading = false;
+      });
+    }
+  }
+
+  Future<void> _loadVm() async {
+    final pid = widget.pid;
+    if (!widget.liveReady || pid == null) return;
+    final ops = widget.operations;
+    if (ops == null) {
+      setState(() {
+        _vmError = const PerformanceMonitorException(
+          code: 'unsupported_diagnostics',
+        );
+        _vmLoading = false;
+      });
+      return;
+    }
+    final generation = ++_vmGeneration;
+    setState(() {
+      _vmLoading = true;
+      _vmError = null;
+    });
+    try {
+      final result = await ops.diagnoseVm(
+        pid: pid,
+        runtimeHint: widget.runtimeHint,
+      );
+      if (!mounted || generation != _vmGeneration) return;
+      final wasPending = _nmtRestartPending;
+      setState(() {
+        _vm = result;
+        _vmLoading = false;
+        if (wasPending) _nmtRestartPending = false;
+      });
+      if (wasPending) {
+        final l = AppLocalizations.of(context);
+        final enabled = result.memory?.nmtEnabled ?? false;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _showSnack(
+            enabled
+                ? l.perf_diagNmtRestartLoaded
+                : l.perf_diagNmtRestartNotEnabled,
+          );
+        });
+      }
+    } catch (error) {
+      if (!mounted || generation != _vmGeneration) return;
+      final wasPending = _nmtRestartPending;
+      setState(() {
+        _vmError = error;
+        _vmLoading = false;
+        if (wasPending) _nmtRestartPending = false;
+      });
+    }
+  }
+
+  Future<NmtSnapshotRecord?> _persistSnapshot() async {
+    final vm = _vm;
+    final pid = widget.probe?.pid ?? widget.pid;
+    if (vm == null || pid == null) return null;
+    return widget.nmtSnapshotSaver(
+      instanceId: widget.instanceId,
+      pid: pid,
+      vm: vm,
+    );
+  }
+
+  void _showSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _handleSaveSnapshot() async {
+    if (_savingSnapshot || _nmtRestartPending) return;
+    final l = AppLocalizations.of(context);
+    setState(() => _savingSnapshot = true);
+    try {
+      final record = await _persistSnapshot();
+      if (!mounted) return;
+      setState(() => _savingSnapshot = false);
+      if (record != null) {
+        _showSnack(l.perf_diagVmSnapshotSaved(record.filePath));
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _savingSnapshot = false);
+      _showSnack(l.perf_diagVmSnapshotFailed(error.toString()));
+    }
+  }
+
+  Future<void> _handleRestartWithNmt() async {
+    if (_nmtRestartPending || _savingSnapshot) return;
+    final callback = widget.onRestartWithNmt;
+    if (callback == null || !widget.canRestartWithNmt) return;
+    final l = AppLocalizations.of(context);
+    final canSnapshot = _vm?.memory != null;
+    var saveSnapshot = canSnapshot;
+    final decision = await showAppDialog<_NmtRestartDecision>(context, (
+      dialogContext,
+    ) {
+      return StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            icon: const Icon(Icons.restart_alt),
+            title: Text(l.perf_diagNmtRestartTitle),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l.perf_diagNmtRestartDescription),
+                if (canSnapshot) ...[
+                  const SizedBox(height: 12),
+                  CheckboxListTile(
+                    value: saveSnapshot,
+                    onChanged: (value) =>
+                        setDialogState(() => saveSnapshot = value ?? false),
+                    title: Text(l.perf_diagNmtRestartSaveSnapshot),
+                    subtitle: Text(l.perf_diagNmtRestartSaveSnapshotHint),
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    dense: true,
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(l.common_cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(
+                  dialogContext,
+                ).pop(_NmtRestartDecision(saveSnapshot: saveSnapshot)),
+                child: Text(
+                  saveSnapshot
+                      ? l.perf_diagNmtRestartConfirmSave
+                      : l.perf_diagNmtRestartConfirm,
+                ),
+              ),
+            ],
+          );
+        },
+      );
+    });
+    if (decision == null || !mounted) return;
+    setState(() => _nmtRestartPending = true);
+    if (decision.saveSnapshot) {
+      try {
+        await _persistSnapshot();
+        if (!mounted) return;
+      } catch (error) {
+        if (!mounted) return;
+        setState(() => _nmtRestartPending = false);
+        _showSnack(l.perf_diagVmSnapshotFailed(error.toString()));
+        return;
+      }
+    }
+    try {
+      await callback();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _nmtRestartPending = false);
+      _showSnack(l.perf_diagNmtRestartFailed(error.toString()));
+    }
+  }
+
+  Widget? _buildMemoryActions(AppLocalizations l, ThemeData theme) {
+    final memory = _vm?.memory;
+    if (memory == null) return null;
+    final scheme = theme.colorScheme;
+    final canOfferRestart =
+        !memory.nmtEnabled && widget.onRestartWithNmt != null;
+    final busy = _savingSnapshot || _nmtRestartPending;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            OutlinedButton.icon(
+              onPressed: busy ? null : () => unawaited(_handleSaveSnapshot()),
+              icon: _savingSnapshot
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.save_alt, size: 17),
+              label: Text(
+                _savingSnapshot
+                    ? l.perf_diagVmSavingSnapshot
+                    : l.perf_diagVmSaveSnapshot,
+              ),
+            ),
+            if (canOfferRestart)
+              FilledButton.tonalIcon(
+                onPressed: busy || !widget.canRestartWithNmt
+                    ? null
+                    : () => unawaited(_handleRestartWithNmt()),
+                icon: _nmtRestartPending
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.restart_alt, size: 18),
+                label: Text(
+                  _nmtRestartPending
+                      ? l.perf_diagNmtRestarting
+                      : l.perf_diagNmtRestart,
+                ),
+              ),
+          ],
+        ),
+        if (canOfferRestart && !widget.canRestartWithNmt) ...[
+          const SizedBox(height: 8),
+          Text(
+            l.perf_diagNmtRestartUnsupported,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _loadCounters() async {
+    final pid = widget.pid;
+    if (!widget.liveReady || pid == null) return;
+    final ops = widget.operations;
+    if (ops == null) {
+      setState(() {
+        _countersError = const PerformanceMonitorException(
+          code: 'unsupported_diagnostics',
+        );
+        _countersLoading = false;
+      });
+      return;
+    }
+    final generation = ++_countersGeneration;
+    setState(() {
+      _countersLoading = true;
+      _countersError = null;
+    });
+    try {
+      final result = await ops.diagnosePerfCounters(
+        pid: pid,
+        runtimeHint: widget.runtimeHint,
+      );
+      if (!mounted || generation != _countersGeneration) return;
+      setState(() {
+        _counters = result;
+        _countersLoading = false;
+      });
+    } catch (error) {
+      if (!mounted || generation != _countersGeneration) return;
+      setState(() {
+        _countersError = error;
+        _countersLoading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return _PerfPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _PanelHeading(
+            icon: Icons.build_outlined,
+            title: l.perf_diagTitle,
+            subtitle: l.perf_diagDescription,
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _DiagToolChip(
+                label: l.perf_diagTabBytecode,
+                icon: Icons.code_rounded,
+                selected: _tab == _DiagTab.bytecode,
+                onTap: () => _selectTab(_DiagTab.bytecode),
+              ),
+              _DiagToolChip(
+                label: l.perf_diagTabThreads,
+                icon: Icons.account_tree_outlined,
+                selected: _tab == _DiagTab.threads,
+                onTap: () => _selectTab(_DiagTab.threads),
+              ),
+              _DiagToolChip(
+                label: l.perf_diagTabHistogram,
+                icon: Icons.inventory_2_outlined,
+                selected: _tab == _DiagTab.histogram,
+                onTap: () => _selectTab(_DiagTab.histogram),
+              ),
+              _DiagToolChip(
+                label: l.perf_diagTabVm,
+                icon: Icons.memory_outlined,
+                selected: _tab == _DiagTab.vm,
+                onTap: () => _selectTab(_DiagTab.vm),
+              ),
+              _DiagToolChip(
+                label: l.perf_diagTabCounters,
+                icon: Icons.speed_outlined,
+                selected: _tab == _DiagTab.counters,
+                onTap: () => _selectTab(_DiagTab.counters),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Offstage(
+            offstage: _tab != _DiagTab.bytecode,
+            child: BytecodeInspector(loader: _loadBytecode),
+          ),
+          Offstage(
+            offstage: _tab != _DiagTab.threads,
+            child: _buildLiveToolSection(
+              l,
+              title: l.perf_diagTabThreads,
+              hint: l.perf_diagThreadsHint,
+              loading: _threadsLoading,
+              error: _threadsError,
+              onRefresh: _loadThreads,
+              content: _threads == null
+                  ? null
+                  : ThreadDumpContent(result: _threads!),
+            ),
+          ),
+          Offstage(
+            offstage: _tab != _DiagTab.histogram,
+            child: _buildLiveToolSection(
+              l,
+              title: l.perf_diagTabHistogram,
+              hint: l.perf_diagHistogramHint,
+              loading: _histogramLoading,
+              error: _histogramError,
+              onRefresh: _loadHistogram,
+              content: _histogram == null
+                  ? null
+                  : HeapHistogramContent(
+                      result: _histogram!,
+                      onInspectClass: (entry) {
+                        unawaited(_openClassBytecode(entry));
+                      },
+                    ),
+            ),
+          ),
+          Offstage(
+            offstage: _tab != _DiagTab.vm,
+            child: _buildLiveToolSection(
+              l,
+              title: l.perf_diagTabVm,
+              hint: l.perf_diagDescription,
+              loading: _vmLoading,
+              error: _vmError,
+              onRefresh: _loadVm,
+              content: _vm == null && widget.probe == null
+                  ? null
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_vm != null)
+                          VmDiagnosticsContent(
+                            vm: _vm!,
+                            memoryActions: _buildMemoryActions(
+                              l,
+                              Theme.of(context),
+                            ),
+                          ),
+                        if (widget.probe != null) ...[
+                          if (_vm != null) const SizedBox(height: 12),
+                          JdkToolchainCard(probe: widget.probe!),
+                        ],
+                      ],
+                    ),
+            ),
+          ),
+          Offstage(
+            offstage: _tab != _DiagTab.counters,
+            child: _buildLiveToolSection(
+              l,
+              title: l.perf_diagTabCounters,
+              hint: l.perf_diagCounterHint,
+              loading: _countersLoading,
+              error: _countersError,
+              onRefresh: _loadCounters,
+              content: _counters == null
+                  ? null
+                  : PerfCountersContent(result: _counters!),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLiveToolSection(
+    AppLocalizations l, {
+    required String title,
+    required String hint,
+    required bool loading,
+    required Object? error,
+    required Future<void> Function() onRefresh,
+    required Widget? content,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    if (!_canCollect) {
+      final pendingRestart = _nmtRestartPending;
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest.withValues(alpha: 0.22),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (pendingRestart)
+              const Padding(
+                padding: EdgeInsets.only(top: 1),
+                child: SizedBox(
+                  width: 17,
+                  height: 17,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            else
+              Icon(
+                Icons.info_outline,
+                size: 19,
+                color: scheme.onSurfaceVariant,
+              ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                pendingRestart
+                    ? l.perf_diagNmtRestartWaiting
+                    : l.perf_diagNeedLive,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  height: 1.45,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    final refreshing = content != null && loading;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _SubHeading(title: title, subtitle: hint),
+            ),
+            const SizedBox(width: 10),
+            OutlinedButton.icon(
+              onPressed: loading ? null : () => unawaited(onRefresh()),
+              icon: loading
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh, size: 16),
+              label: Text(l.perf_diagRefresh),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (loading && content == null)
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Row(
+              children: [
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    _nmtRestartPending
+                        ? l.perf_diagNmtRestartReloading
+                        : l.perf_diagLoading,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: _InlineError(
+              message: performanceMonitorErrorText(l, error),
+              retryLabel: l.common_retry,
+              onRetry: () => unawaited(onRefresh()),
+            ),
+          ),
+        if (refreshing)
+          const Padding(
+            padding: EdgeInsets.only(top: 12),
+            child: LinearProgressIndicator(minHeight: 2),
+          ),
+        if (content != null)
+          Padding(padding: const EdgeInsets.only(top: 12), child: content),
+      ],
+    );
+  }
+}
+
+class _DiagToolChip extends StatelessWidget {
+  const _DiagToolChip({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ChoiceChip(
+      avatar: Icon(
+        icon,
+        size: 16,
+        color: selected ? scheme.primary : scheme.onSurfaceVariant,
+      ),
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onTap(),
+      showCheckmark: false,
+      visualDensity: VisualDensity.compact,
     );
   }
 }
@@ -2219,14 +3191,17 @@ class _HotMethodRow extends StatelessWidget {
     required this.rank,
     required this.method,
     required this.samplesLabel,
+    this.onInspect,
   });
 
   final int rank;
   final HotMethod method;
   final String samplesLabel;
+  final VoidCallback? onInspect;
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final location = method.lineNumber == null
@@ -2290,6 +3265,21 @@ class _HotMethodRow extends StatelessWidget {
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
+              if (onInspect != null) ...[
+                const SizedBox(width: 2),
+                IconButton(
+                  tooltip: l.perf_diagBytecodeInspect,
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
+                  onPressed: onInspect,
+                  icon: const Icon(Icons.code_rounded, size: 18),
+                  color: scheme.primary,
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 7),
@@ -2456,12 +3446,14 @@ class _AllocationClassRow extends StatelessWidget {
 }
 
 class _AllocationSiteRow extends StatelessWidget {
-  const _AllocationSiteRow({required this.item});
+  const _AllocationSiteRow({required this.item, this.onInspect});
 
   final AllocationSite item;
+  final VoidCallback? onInspect;
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final line = item.lineNumber == null ? '' : ':${item.lineNumber}';
@@ -2502,6 +3494,16 @@ class _AllocationSiteRow extends StatelessWidget {
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
+          if (onInspect != null)
+            IconButton(
+              tooltip: l.perf_diagBytecodeInspect,
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+              onPressed: onInspect,
+              icon: const Icon(Icons.code_rounded, size: 16),
+              color: scheme.primary,
+            ),
         ],
       ),
     );

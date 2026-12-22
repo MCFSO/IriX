@@ -3519,6 +3519,400 @@
   "@perf_experimental": { "description": "性能监测器页面实验性徽标" },
   "perf_liveRefresh": "每 2 秒刷新",
   "@perf_liveRefresh": { "description": "实时指标刷新频率" },
+  "perf_diagTitle": "诊断工具箱",
+  "@perf_diagTitle": { "description": "性能页诊断工具箱标题" },
+  "perf_diagDescription": "通过 JDK Attach 读取 JVM 内部诊断信息：Java 字节码、线程转储、堆对象直方图与 VM 运行状态。全部在后台执行，不注入代理、不重启实例。",
+  "@perf_diagDescription": { "description": "诊断工具箱说明" },
+  "perf_diagTabBytecode": "Java 字节码",
+  "@perf_diagTabBytecode": { "description": "诊断工具：字节码标签" },
+  "perf_diagTabThreads": "线程转储",
+  "@perf_diagTabThreads": { "description": "诊断工具：线程转储标签" },
+  "perf_diagTabHistogram": "堆直方图",
+  "@perf_diagTabHistogram": { "description": "诊断工具：堆直方图标签" },
+  "perf_diagTabVm": "VM 信息",
+  "@perf_diagTabVm": { "description": "诊断工具：VM 信息标签" },
+  "perf_diagTabCounters": "性能计数器",
+  "@perf_diagTabCounters": { "description": "诊断工具：性能计数器标签" },
+  "perf_diagCounterHint": "通过 PerfCounter.print 读取 JVM 内部性能计数器，按命名空间分组，可搜索过滤。",
+  "@perf_diagCounterHint": { "description": "性能计数器说明" },
+  "perf_diagCounterSearchHint": "过滤计数器名称或值…",
+  "@perf_diagCounterSearchHint": { "description": "性能计数器搜索框提示" },
+  "perf_diagCounterEmpty": "没有匹配的性能计数器。",
+  "@perf_diagCounterEmpty": { "description": "性能计数器为空" },
+  "perf_diagCounterCount": "{count} 个计数器",
+  "@perf_diagCounterCount": {
+    "description": "性能计数器总数",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "perf_diagCounterShown": "显示 {shown} / {total} 个",
+  "@perf_diagCounterShown": {
+    "description": "过滤后显示的计数器数量",
+    "placeholders": {
+      "shown": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "perf_diagVmSystemProps": "系统属性",
+  "@perf_diagVmSystemProps": { "description": "VM 信息：系统属性" },
+  "perf_diagVmNativeMemory": "内存拆解",
+  "@perf_diagVmNativeMemory": { "description": "VM 信息：Native Memory Tracking" },
+  "perf_diagVmOsMemory": "进程内存（OS）",
+  "@perf_diagVmOsMemory": { "description": "内存拆解：操作系统进程内存" },
+  "perf_diagVmOsRss": "工作集 RSS",
+  "@perf_diagVmOsRss": { "description": "OS 工作集" },
+  "perf_diagVmOsPeakRss": "峰值工作集",
+  "@perf_diagVmOsPeakRss": { "description": "OS 峰值工作集" },
+  "perf_diagVmOsVirtual": "虚拟地址空间",
+  "@perf_diagVmOsVirtual": { "description": "OS 虚拟地址空间" },
+  "perf_diagVmOsCommit": "提交内存",
+  "@perf_diagVmOsCommit": { "description": "OS 提交内存" },
+  "perf_diagVmOsPeakCommit": "峰值提交",
+  "@perf_diagVmOsPeakCommit": { "description": "OS 峰值提交" },
+  "perf_diagVmOsSwap": "交换区",
+  "@perf_diagVmOsSwap": { "description": "OS 交换区" },
+  "perf_diagVmOsPageFaults": "缺页次数",
+  "@perf_diagVmOsPageFaults": { "description": "OS 缺页次数" },
+  "perf_diagVmMemoryRegions": "JVM 已知内存区域",
+  "@perf_diagVmMemoryRegions": { "description": "内存拆解：JVM 已知区域" },
+  "perf_diagVmJavaHeap": "Java 堆",
+  "@perf_diagVmJavaHeap": { "description": "Java 堆内存区域" },
+  "perf_diagVmMetaspaceNonClass": "Metaspace（非 Class）",
+  "@perf_diagVmMetaspaceNonClass": { "description": "Metaspace 非 Class 区域" },
+  "perf_diagVmMetaspaceClass": "Class Space",
+  "@perf_diagVmMetaspaceClass": { "description": "Metaspace Class Space 区域" },
+  "perf_diagVmUsedCommitted": "已用 {used} · 已提交 {committed}",
+  "@perf_diagVmUsedCommitted": {
+    "description": "已用 / 已提交",
+    "placeholders": {
+      "used": { "type": "String" },
+      "committed": { "type": "String" }
+    }
+  },
+  "perf_diagVmUsedCapacity": "已用 {used} · 容量 {capacity}",
+  "@perf_diagVmUsedCapacity": {
+    "description": "已用 / 容量",
+    "placeholders": {
+      "used": { "type": "String" },
+      "capacity": { "type": "String" }
+    }
+  },
+  "perf_diagVmMetaspaceLoaders": "{loaders} 个加载器 · {classes} 个类（共享 {shared}）",
+  "@perf_diagVmMetaspaceLoaders": {
+    "description": "Metaspace 加载器与类数量",
+    "placeholders": {
+      "loaders": { "type": "int" },
+      "classes": { "type": "int" },
+      "shared": { "type": "int" }
+    }
+  },
+  "perf_diagVmMetaspaceReserved": "保留 {reserved}",
+  "@perf_diagVmMetaspaceReserved": {
+    "description": "保留空间",
+    "placeholders": { "reserved": { "type": "String" } }
+  },
+  "perf_diagVmCodeCacheDetail": "nmethods {nmethods} · blobs {blobs} · adapters {adapters}",
+  "@perf_diagVmCodeCacheDetail": {
+    "description": "代码缓存明细",
+    "placeholders": {
+      "nmethods": { "type": "int" },
+      "blobs": { "type": "int" },
+      "adapters": { "type": "int" }
+    }
+  },
+  "perf_diagVmNmtOn": "NMT 已开启 · 保留 {reserved} · 提交 {committed}",
+  "@perf_diagVmNmtOn": {
+    "description": "NMT 已开启汇总",
+    "placeholders": {
+      "reserved": { "type": "String" },
+      "committed": { "type": "String" }
+    }
+  },
+  "perf_diagVmNmtOff": "当前 JVM 未开启 NMT；以上为 OS 与 JVM 已知区域的实际占用。NMT 不能在运行时热开启，可点击下方「以 NMT 重启…」：应用会为本次启动临时追加 -XX:NativeMemoryTracking=summary 并重启实例，重启后自动按新 PID 读取线程栈、GC、编译器、内部等完整分类。",
+  "@perf_diagVmNmtOff": { "description": "NMT 未开启时的实测拆解说明" },
+  "perf_diagVmNmtCategories": "NMT 分类",
+  "@perf_diagVmNmtCategories": { "description": "NMT 分类列表标题" },
+  "perf_diagVmNmtReserved": "保留 {reserved}",
+  "@perf_diagVmNmtReserved": {
+    "description": "NMT 保留",
+    "placeholders": { "reserved": { "type": "String" } }
+  },
+  "perf_diagVmNmtCommitted": "提交 {committed}",
+  "@perf_diagVmNmtCommitted": {
+    "description": "NMT 提交",
+    "placeholders": { "committed": { "type": "String" } }
+  },
+  "perf_diagVmSaveSnapshot": "保存内存快照",
+  "@perf_diagVmSaveSnapshot": { "description": "保存当前内存拆解快照按钮" },
+  "perf_diagVmSavingSnapshot": "正在保存快照…",
+  "@perf_diagVmSavingSnapshot": { "description": "快照保存中" },
+  "perf_diagVmSnapshotSaved": "快照已保存：{path}",
+  "@perf_diagVmSnapshotSaved": {
+    "description": "快照保存成功提示",
+    "placeholders": { "path": { "type": "String" } }
+  },
+  "perf_diagVmSnapshotFailed": "保存快照失败：{error}",
+  "@perf_diagVmSnapshotFailed": {
+    "description": "快照保存失败提示",
+    "placeholders": { "error": { "type": "String" } }
+  },
+  "perf_diagNmtRestart": "以 NMT 重启…",
+  "@perf_diagNmtRestart": { "description": "临时追加 NMT 参数并重启实例按钮" },
+  "perf_diagNmtRestarting": "正在以 NMT 重启…",
+  "@perf_diagNmtRestarting": { "description": "NMT 重启进行中按钮文案" },
+  "perf_diagNmtRestartTitle": "以 NMT 重启实例？",
+  "@perf_diagNmtRestartTitle": { "description": "NMT 重启确认弹窗标题" },
+  "perf_diagNmtRestartDescription": "将向本次启动临时追加 -XX:NativeMemoryTracking=summary 并重启实例。重启期间服务器会中断，玩家将断开连接；该参数仅本次启动生效，不会写入启动命令。",
+  "@perf_diagNmtRestartDescription": { "description": "NMT 重启确认弹窗说明" },
+  "perf_diagNmtRestartSaveSnapshot": "重启前保存内存快照",
+  "@perf_diagNmtRestartSaveSnapshot": { "description": "NMT 重启前保存快照复选框" },
+  "perf_diagNmtRestartSaveSnapshotHint": "保存到实例性能目录的 nmt 子目录，便于重启后对比。",
+  "@perf_diagNmtRestartSaveSnapshotHint": { "description": "NMT 重启前保存快照复选框说明" },
+  "perf_diagNmtRestartConfirm": "重启",
+  "@perf_diagNmtRestartConfirm": { "description": "NMT 重启确认按钮" },
+  "perf_diagNmtRestartConfirmSave": "保存并重启",
+  "@perf_diagNmtRestartConfirmSave": { "description": "保存快照并重启确认按钮" },
+  "perf_diagNmtRestartUnsupported": "当前启动命令首项不是 java，无法追加 NMT 参数；仅支持以 java 直接启动的实例（如 java -jar ...）。",
+  "@perf_diagNmtRestartUnsupported": { "description": "启动命令无法注入 NMT 参数提示" },
+  "perf_diagNmtRestartWaiting": "正在以 NMT 重启，等待新的 JVM 进程…",
+  "@perf_diagNmtRestartWaiting": { "description": "NMT 重启期间离线占位提示" },
+  "perf_diagNmtRestartReloading": "新进程已启动，正在读取内存数据…",
+  "@perf_diagNmtRestartReloading": { "description": "NMT 重启后新 PID 采集中提示" },
+  "perf_diagNmtRestartLoaded": "已以 NMT 重启并读取内存拆解数据",
+  "@perf_diagNmtRestartLoaded": { "description": "NMT 重启后读取成功提示" },
+  "perf_diagNmtRestartNotEnabled": "重启完成，但目标 JVM 未报告 NMT 已启用；请检查启动命令与 JDK 版本。",
+  "@perf_diagNmtRestartNotEnabled": { "description": "NMT 重启后仍未启用提示" },
+  "perf_diagNmtRestartFailed": "以 NMT 重启失败：{error}",
+  "@perf_diagNmtRestartFailed": {
+    "description": "NMT 重启失败提示",
+    "placeholders": { "error": { "type": "String" } }
+  },
+  "perf_errorHiddenClassUnavailable": "隐藏类 / 内存类字节码不可用",
+  "@perf_errorHiddenClassUnavailable": { "description": "JVMTI 无法提取隐藏类字节码" },
+  "perf_diagVmNativeMemoryDisabled": "未启用 Native Memory Tracking；在启动参数加入 -XX:NativeMemoryTracking=summary 后可查看。",
+  "@perf_diagVmNativeMemoryDisabled": { "description": "NMT 未开启提示" },
+  "perf_diagVmCompiler": "JIT 编译统计",
+  "@perf_diagVmCompiler": { "description": "VM 信息：JIT 编译统计" },
+  "perf_diagVmCompilerSummary": "已编译 {compiled} · 失败 {failed} · 无效 {invalid}",
+  "@perf_diagVmCompilerSummary": {
+    "description": "JIT 编译统计汇总",
+    "placeholders": {
+      "compiled": { "type": "int" },
+      "failed": { "type": "int" },
+      "invalid": { "type": "int" }
+    }
+  },
+  "perf_diagVmCompilerTime": "编译耗时 {time}",
+  "@perf_diagVmCompilerTime": {
+    "description": "JIT 编译耗时",
+    "placeholders": { "time": { "type": "String" } }
+  },
+  "perf_diagVmCompilerFailedMethod": "最近失败方法 {method}",
+  "@perf_diagVmCompilerFailedMethod": {
+    "description": "最近编译失败的方法",
+    "placeholders": { "method": { "type": "String" } }
+  },
+  "perf_diagVmHeapUsed": "堆已用 {used} / 总量 {total}",
+  "@perf_diagVmHeapUsed": {
+    "description": "GC 堆用量摘要",
+    "placeholders": {
+      "used": { "type": "String" },
+      "total": { "type": "String" }
+    }
+  },
+  "perf_diagVmPropsCount": "{count} 项",
+  "@perf_diagVmPropsCount": {
+    "description": "系统属性数量",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "perf_diagNeedLive": "实例运行并连接 JDK Attach 后才能采集该诊断信息；字节码读取在实例停止后仍可使用。",
+  "@perf_diagNeedLive": { "description": "离线时诊断工具提示" },
+  "perf_diagRefresh": "重新采集",
+  "@perf_diagRefresh": { "description": "重新采集诊断数据按钮" },
+  "perf_diagLoading": "正在采集诊断数据…",
+  "@perf_diagLoading": { "description": "诊断数据采集中" },
+  "perf_diagThreadsSummary": "{total} 个线程",
+  "@perf_diagThreadsSummary": {
+    "description": "线程转储线程总数",
+    "placeholders": { "total": { "type": "int" } }
+  },
+  "perf_diagThreadsDeadlock": "检测到 {count} 个死锁",
+  "@perf_diagThreadsDeadlock": {
+    "description": "线程转储死锁数量",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "perf_diagThreadsNoDeadlock": "未检测到死锁",
+  "@perf_diagThreadsNoDeadlock": { "description": "没有死锁" },
+  "perf_diagThreadsHint": "由 jcmd Thread.print -l 采集，包含线程栈、锁与 ownable synchronizer。",
+  "@perf_diagThreadsHint": { "description": "线程转储口径说明" },
+  "perf_diagThreadDaemon": "守护线程",
+  "@perf_diagThreadDaemon": { "description": "守护线程标记" },
+  "perf_diagThreadPriority": "优先级 {value}",
+  "@perf_diagThreadPriority": {
+    "description": "线程优先级",
+    "placeholders": { "value": { "type": "int" } }
+  },
+  "perf_diagThreadFrames": "{count} 个栈帧",
+  "@perf_diagThreadFrames": {
+    "description": "线程栈帧数量",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "perf_diagThreadLocks": "锁与同步器",
+  "@perf_diagThreadLocks": { "description": "线程持有的锁" },
+  "perf_diagThreadStateRunnable": "运行",
+  "@perf_diagThreadStateRunnable": { "description": "线程状态 RUNNABLE" },
+  "perf_diagThreadStateBlocked": "阻塞",
+  "@perf_diagThreadStateBlocked": { "description": "线程状态 BLOCKED" },
+  "perf_diagThreadStateWaiting": "等待",
+  "@perf_diagThreadStateWaiting": { "description": "线程状态 WAITING" },
+  "perf_diagThreadStateTimedWaiting": "限时等待",
+  "@perf_diagThreadStateTimedWaiting": { "description": "线程状态 TIMED_WAITING" },
+  "perf_diagThreadStateOther": "其他",
+  "@perf_diagThreadStateOther": { "description": "其它线程状态" },
+  "perf_diagHistogramSummary": "{classes} 个类 · {instances} 个实例",
+  "@perf_diagHistogramSummary": {
+    "description": "堆直方图汇总",
+    "placeholders": {
+      "classes": { "type": "int" },
+      "instances": { "type": "int" }
+    }
+  },
+  "perf_diagHistogramBytes": "实例总大小 {bytes}",
+  "@perf_diagHistogramBytes": {
+    "description": "堆直方图对象总字节数",
+    "placeholders": { "bytes": { "type": "String" } }
+  },
+  "perf_diagHistogramHint": "使用 GC.class_histogram -all 采集，不触发 Full GC；按对象占用字节数排序。",
+  "@perf_diagHistogramHint": { "description": "堆直方图说明" },
+  "perf_diagHistogramEmpty": "没有读取到堆对象直方图。",
+  "@perf_diagHistogramEmpty": { "description": "堆直方图为空" },
+  "perf_diagHistogramTruncated": "仅展示前 {count} 个类",
+  "@perf_diagHistogramTruncated": {
+    "description": "堆直方图截断提示",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "perf_diagVmVersion": "JVM 版本",
+  "@perf_diagVmVersion": { "description": "VM 信息：版本" },
+  "perf_diagVmUptime": "运行时长",
+  "@perf_diagVmUptime": { "description": "VM 信息：运行时长" },
+  "perf_diagVmFlags": "JVM 启动参数",
+  "@perf_diagVmFlags": { "description": "VM 信息：flags" },
+  "perf_diagVmCommand": "启动命令",
+  "@perf_diagVmCommand": { "description": "VM 信息：命令行" },
+  "perf_diagVmHeap": "GC 堆信息",
+  "@perf_diagVmHeap": { "description": "VM 信息：堆信息" },
+  "perf_diagVmClasses": "类加载统计",
+  "@perf_diagVmClasses": { "description": "VM 信息：类加载" },
+  "perf_diagVmClassesSummary": "已加载 {loaded} 个类 · 已卸载 {unloaded} 个",
+  "@perf_diagVmClassesSummary": {
+    "description": "类加载统计汇总",
+    "placeholders": {
+      "loaded": { "type": "int" },
+      "unloaded": { "type": "int" }
+    }
+  },
+  "perf_diagVmClassBytes": "类元数据 {loaded} · 类加载耗时 {time}",
+  "@perf_diagVmClassBytes": {
+    "description": "类元数据与加载耗时",
+    "placeholders": {
+      "loaded": { "type": "String" },
+      "time": { "type": "String" }
+    }
+  },
+  "perf_diagVmCodeCache": "代码缓存",
+  "@perf_diagVmCodeCache": { "description": "VM 信息：代码缓存" },
+  "perf_diagVmClassloaders": "类加载器统计",
+  "@perf_diagVmClassloaders": { "description": "VM 信息：类加载器统计" },
+  "perf_diagVmToolchain": "JDK 工具链",
+  "@perf_diagVmToolchain": { "description": "诊断：JDK 工具链信息" },
+  "perf_diagBytecodeClassLabel": "类名",
+  "@perf_diagBytecodeClassLabel": { "description": "字节码查看器：类名输入框" },
+  "perf_diagBytecodeMethodLabel": "方法（可选）",
+  "@perf_diagBytecodeMethodLabel": { "description": "字节码查看器：方法名输入框" },
+  "perf_diagBytecodeLineLabel": "行号（可选）",
+  "@perf_diagBytecodeLineLabel": { "description": "字节码查看器：行号输入框" },
+  "perf_diagBytecodeClassHint": "例如 com.example.MyServer 或 java.lang.String",
+  "@perf_diagBytecodeClassHint": { "description": "类名输入提示" },
+  "perf_diagBytecodeLoad": "读取字节码",
+  "@perf_diagBytecodeLoad": { "description": "读取字节码按钮" },
+  "perf_diagBytecodeLoading": "正在定位 class 文件并反汇编…",
+  "@perf_diagBytecodeLoading": { "description": "字节码加载中" },
+  "perf_diagBytecodeMissingClass": "请输入要读取的 Java 类名。",
+  "@perf_diagBytecodeMissingClass": { "description": "未输入类名" },
+  "perf_diagBytecodeOrigin": "来源：{origin}",
+  "@perf_diagBytecodeOrigin": {
+    "description": "class 文件来源",
+    "placeholders": { "origin": { "type": "String" } }
+  },
+  "perf_diagBytecodeClassSummary": "{name} · Java {version}（major {major}）",
+  "@perf_diagBytecodeClassSummary": {
+    "description": "类版本摘要",
+    "placeholders": {
+      "name": { "type": "String" },
+      "version": { "type": "String" },
+      "major": { "type": "int" }
+    }
+  },
+  "perf_diagBytecodeSource": "源文件 {file}",
+  "@perf_diagBytecodeSource": {
+    "description": "源文件",
+    "placeholders": { "file": { "type": "String" } }
+  },
+  "perf_diagBytecodeExtends": "继承 {name}",
+  "@perf_diagBytecodeExtends": {
+    "description": "父类",
+    "placeholders": { "name": { "type": "String" } }
+  },
+  "perf_diagBytecodeMethod": "方法",
+  "@perf_diagBytecodeMethod": { "description": "方法区标题" },
+  "perf_diagBytecodeMethodPicker": "切换重载方法",
+  "@perf_diagBytecodeMethodPicker": { "description": "方法选择器标签" },
+  "perf_diagBytecodeMeta": "max_stack {stack} · max_locals {locals} · {length} 字节 · {count} 条指令",
+  "@perf_diagBytecodeMeta": {
+    "description": "方法 Code 属性摘要",
+    "placeholders": {
+      "stack": { "type": "int" },
+      "locals": { "type": "int" },
+      "length": { "type": "int" },
+      "count": { "type": "int" }
+    }
+  },
+  "perf_diagBytecodeCopy": "复制反汇编",
+  "@perf_diagBytecodeCopy": { "description": "复制字节码反汇编文本" },
+  "perf_diagBytecodeCopied": "已复制反汇编文本",
+  "@perf_diagBytecodeCopied": { "description": "已复制提示" },
+  "perf_diagBytecodeNoMethod": "未指定方法；请从上方方法列表选择要查看的方法。",
+  "@perf_diagBytecodeNoMethod": { "description": "未选择方法" },
+  "perf_diagBytecodeNoMethods": "该类没有可反汇编的方法。",
+  "@perf_diagBytecodeNoMethods": { "description": "类没有方法" },
+  "perf_diagBytecodeNoCode": "该方法没有 Code 属性（native 或 abstract）。",
+  "@perf_diagBytecodeNoCode": { "description": "方法无字节码" },
+  "perf_diagBytecodeExcTable": "异常表",
+  "@perf_diagBytecodeExcTable": { "description": "异常表标题" },
+  "perf_diagBytecodeLocals": "局部变量表",
+  "@perf_diagBytecodeLocals": { "description": "局部变量表标题" },
+  "perf_diagBytecodeLines": "行号表",
+  "@perf_diagBytecodeLines": { "description": "行号表标题" },
+  "perf_diagBytecodeFields": "字段",
+  "@perf_diagBytecodeFields": { "description": "字段区标题" },
+  "perf_diagBytecodeNoFields": "该类没有字段。",
+  "@perf_diagBytecodeNoFields": { "description": "类没有字段" },
+  "perf_diagBytecodeMatchLine": "按行号 {line} 匹配方法",
+  "@perf_diagBytecodeMatchLine": {
+    "description": "按行号匹配方法的提示",
+    "placeholders": { "line": { "type": "int" } }
+  },
+  "perf_diagBytecodeInspect": "查看字节码",
+  "@perf_diagBytecodeInspect": { "description": "查看方法字节码按钮提示" },
+  "perf_errorClassNotFound": "找不到该类的字节码文件",
+  "@perf_errorClassNotFound": { "description": "字节码读取：class 不存在" },
+  "perf_errorMethodNotFound": "类中找不到指定的方法",
+  "@perf_errorMethodNotFound": { "description": "字节码读取：方法不存在" },
+  "perf_errorClassTooLarge": "class 文件超过大小上限",
+  "@perf_errorClassTooLarge": { "description": "字节码读取：class 过大" },
+  "perf_errorBytecodeFailed": "Java class 文件解析或反汇编失败",
+  "@perf_errorBytecodeFailed": { "description": "字节码读取：解析失败" },
+  "perf_errorUnsupportedDiagnostics": "当前性能监测器实现不支持该诊断功能",
+  "@perf_errorUnsupportedDiagnostics": { "description": "诊断功能不受支持" },
   "perf_waitingTitle": "等待实例运行",
   "@perf_waitingTitle": { "description": "实例未进入运行状态时的性能页提示标题" },
   "perf_waitingDescription": "实例启动并进入运行状态后，这里会自动连接；无需修改启动参数，也不会重启 Java。",
@@ -3579,6 +3973,27 @@
   },
   "perf_metricGcHint": "启动以来累计",
   "@perf_metricGcHint": { "description": "GC 暂停时间口径" },
+  "perf_metricMetaspace": "元空间",
+  "@perf_metricMetaspace": { "description": "Metaspace 指标卡标题" },
+  "perf_metricMetaspaceHint": "Metaspace 已用",
+  "@perf_metricMetaspaceHint": { "description": "Metaspace 指标卡口径" },
+  "perf_metricYoungGc": "Young GC",
+  "@perf_metricYoungGc": { "description": "Young GC 指标卡标题" },
+  "perf_metricYoungGcDetail": "共 {count} 次回收",
+  "@perf_metricYoungGcDetail": {
+    "description": "Young/Full GC 次数",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "perf_metricYoungGcHint": "新生代回收累计暂停",
+  "@perf_metricYoungGcHint": { "description": "Young GC 暂停口径" },
+  "perf_metricFullGc": "Full GC",
+  "@perf_metricFullGc": { "description": "Full GC 指标卡标题" },
+  "perf_metricFullGcHint": "老年代 / 整堆回收累计暂停",
+  "@perf_metricFullGcHint": { "description": "Full GC 暂停口径" },
+  "perf_metricConcurrentGc": "并发 GC",
+  "@perf_metricConcurrentGc": { "description": "并发 GC 指标卡标题" },
+  "perf_metricConcurrentGcHint": "并发周期累计耗时",
+  "@perf_metricConcurrentGcHint": { "description": "并发 GC 耗时口径" },
   "perf_metricThreads": "线程数",
   "@perf_metricThreads": { "description": "线程数指标卡标题" },
   "perf_metricThreadsHint": "进程原生线程数",
@@ -3654,6 +4069,21 @@
   "@perf_analysisNoCpuSamples": { "description": "JFR 分析没有 CPU 样本" },
   "perf_analysisNoAllocations": "本次记录没有采集到对象分配样本。",
   "@perf_analysisNoAllocations": { "description": "JFR 分析没有分配样本" },
+  "perf_analysisMaxGcPause": "最大 GC 暂停 {time}",
+  "@perf_analysisMaxGcPause": {
+    "description": "JFR 分析：最大单次 GC 暂停",
+    "placeholders": { "time": { "type": "String" } }
+  },
+  "perf_analysisThreadsActive": "活跃线程 {count}",
+  "@perf_analysisThreadsActive": {
+    "description": "JFR 分析：活跃线程数",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "perf_analysisHeapUsed": "堆使用 {value}",
+  "@perf_analysisHeapUsed": {
+    "description": "JFR 分析：堆使用量",
+    "placeholders": { "value": { "type": "String" } }
+  },
   "perf_hotMethodsTitle": "热点方法",
   "@perf_hotMethodsTitle": { "description": "热点方法列表标题" },
   "perf_hotMethodsHint": "按栈顶帧的 CPU 采样数排序",

@@ -5823,6 +5823,472 @@ class AppLocalizationsEn extends AppLocalizations {
   String get perf_liveRefresh => 'Refreshes every 2 s';
 
   @override
+  String get perf_diagTitle => 'Diagnostics';
+
+  @override
+  String get perf_diagDescription =>
+      'Read JVM diagnostics through JDK Attach: Java bytecode, thread dumps, heap histograms and VM state. Everything runs in the background; no agent is injected and the instance is never restarted.';
+
+  @override
+  String get perf_diagTabBytecode => 'Java bytecode';
+
+  @override
+  String get perf_diagTabThreads => 'Thread dump';
+
+  @override
+  String get perf_diagTabHistogram => 'Heap histogram';
+
+  @override
+  String get perf_diagTabVm => 'VM info';
+
+  @override
+  String get perf_diagTabCounters => 'Perf counters';
+
+  @override
+  String get perf_diagCounterHint =>
+      'Reads JVM internal performance counters with PerfCounter.print, grouped by namespace and searchable.';
+
+  @override
+  String get perf_diagCounterSearchHint => 'Filter counter key or value…';
+
+  @override
+  String get perf_diagCounterEmpty => 'No matching perf counters.';
+
+  @override
+  String perf_diagCounterCount(int count) {
+    return '$count counters';
+  }
+
+  @override
+  String perf_diagCounterShown(int shown, int total) {
+    return 'Showing $shown / $total';
+  }
+
+  @override
+  String get perf_diagVmSystemProps => 'System properties';
+
+  @override
+  String get perf_diagVmNativeMemory => 'Memory breakdown';
+
+  @override
+  String get perf_diagVmOsMemory => 'Process memory (OS)';
+
+  @override
+  String get perf_diagVmOsRss => 'Working set (RSS)';
+
+  @override
+  String get perf_diagVmOsPeakRss => 'Peak working set';
+
+  @override
+  String get perf_diagVmOsVirtual => 'Virtual address space';
+
+  @override
+  String get perf_diagVmOsCommit => 'Committed memory';
+
+  @override
+  String get perf_diagVmOsPeakCommit => 'Peak committed';
+
+  @override
+  String get perf_diagVmOsSwap => 'Swap';
+
+  @override
+  String get perf_diagVmOsPageFaults => 'Page faults';
+
+  @override
+  String get perf_diagVmMemoryRegions => 'Known JVM memory regions';
+
+  @override
+  String get perf_diagVmJavaHeap => 'Java heap';
+
+  @override
+  String get perf_diagVmMetaspaceNonClass => 'Metaspace (non-class)';
+
+  @override
+  String get perf_diagVmMetaspaceClass => 'Class Space';
+
+  @override
+  String perf_diagVmUsedCommitted(String used, String committed) {
+    return 'Used $used · committed $committed';
+  }
+
+  @override
+  String perf_diagVmUsedCapacity(String used, String capacity) {
+    return 'Used $used · capacity $capacity';
+  }
+
+  @override
+  String perf_diagVmMetaspaceLoaders(int loaders, int classes, int shared) {
+    return '$loaders loaders · $classes classes ($shared shared)';
+  }
+
+  @override
+  String perf_diagVmMetaspaceReserved(String reserved) {
+    return 'reserved $reserved';
+  }
+
+  @override
+  String perf_diagVmCodeCacheDetail(int nmethods, int blobs, int adapters) {
+    return 'nmethods $nmethods · blobs $blobs · adapters $adapters';
+  }
+
+  @override
+  String perf_diagVmNmtOn(String reserved, String committed) {
+    return 'NMT enabled · reserved $reserved · committed $committed';
+  }
+
+  @override
+  String get perf_diagVmNmtOff =>
+      'NMT is not enabled for this JVM; the data above is the actual usage of OS and known JVM regions. NMT cannot be enabled at runtime. Use \"Restart with NMT…\" below: the app temporarily adds -XX:NativeMemoryTracking=summary for this launch and restarts the instance, then reloads thread stack, GC, compiler and internal categories for the new PID automatically.';
+
+  @override
+  String get perf_diagVmNmtCategories => 'NMT categories';
+
+  @override
+  String perf_diagVmNmtReserved(String reserved) {
+    return 'reserved $reserved';
+  }
+
+  @override
+  String perf_diagVmNmtCommitted(String committed) {
+    return 'committed $committed';
+  }
+
+  @override
+  String get perf_diagVmSaveSnapshot => 'Save memory snapshot';
+
+  @override
+  String get perf_diagVmSavingSnapshot => 'Saving snapshot…';
+
+  @override
+  String perf_diagVmSnapshotSaved(String path) {
+    return 'Snapshot saved: $path';
+  }
+
+  @override
+  String perf_diagVmSnapshotFailed(String error) {
+    return 'Failed to save snapshot: $error';
+  }
+
+  @override
+  String get perf_diagNmtRestart => 'Restart with NMT…';
+
+  @override
+  String get perf_diagNmtRestarting => 'Restarting with NMT…';
+
+  @override
+  String get perf_diagNmtRestartTitle => 'Restart instance with NMT?';
+
+  @override
+  String get perf_diagNmtRestartDescription =>
+      'Temporarily adds -XX:NativeMemoryTracking=summary for this launch and restarts the instance. The server will be interrupted and players will disconnect; the flag applies to this launch only and is not written into the start command.';
+
+  @override
+  String get perf_diagNmtRestartSaveSnapshot =>
+      'Save a memory snapshot before restarting';
+
+  @override
+  String get perf_diagNmtRestartSaveSnapshotHint =>
+      'Saved under the nmt/ subdirectory of the instance performance directory for after-restart comparison.';
+
+  @override
+  String get perf_diagNmtRestartConfirm => 'Restart';
+
+  @override
+  String get perf_diagNmtRestartConfirmSave => 'Save & restart';
+
+  @override
+  String get perf_diagNmtRestartUnsupported =>
+      'The first token of the start command is not java, so NMT flags cannot be appended; only instances started directly with java (e.g. java -jar ...) are supported.';
+
+  @override
+  String get perf_diagNmtRestartWaiting =>
+      'Restarting with NMT; waiting for the new JVM process…';
+
+  @override
+  String get perf_diagNmtRestartReloading =>
+      'New process started; loading memory data…';
+
+  @override
+  String get perf_diagNmtRestartLoaded =>
+      'Restarted with NMT and loaded the memory breakdown';
+
+  @override
+  String get perf_diagNmtRestartNotEnabled =>
+      'Restart finished, but the target JVM did not report NMT as enabled; check the start command and JDK version.';
+
+  @override
+  String perf_diagNmtRestartFailed(String error) {
+    return 'Failed to restart with NMT: $error';
+  }
+
+  @override
+  String get perf_errorHiddenClassUnavailable =>
+      'Bytecode for hidden or in-memory classes is unavailable';
+
+  @override
+  String get perf_diagVmNativeMemoryDisabled =>
+      'Native Memory Tracking is disabled. Start with -XX:NativeMemoryTracking=summary to inspect it.';
+
+  @override
+  String get perf_diagVmCompiler => 'JIT compiler';
+
+  @override
+  String perf_diagVmCompilerSummary(int compiled, int failed, int invalid) {
+    return 'Compiled $compiled · failed $failed · invalid $invalid';
+  }
+
+  @override
+  String perf_diagVmCompilerTime(String time) {
+    return 'Compile time $time';
+  }
+
+  @override
+  String perf_diagVmCompilerFailedMethod(String method) {
+    return 'Last failed method $method';
+  }
+
+  @override
+  String perf_diagVmHeapUsed(String used, String total) {
+    return 'Heap used $used / total $total';
+  }
+
+  @override
+  String perf_diagVmPropsCount(int count) {
+    return '$count items';
+  }
+
+  @override
+  String get perf_diagNeedLive =>
+      'The instance must be running with JDK Attach available to collect this diagnostic. Bytecode reading remains available after the instance stops.';
+
+  @override
+  String get perf_diagRefresh => 'Collect again';
+
+  @override
+  String get perf_diagLoading => 'Collecting diagnostic data…';
+
+  @override
+  String perf_diagThreadsSummary(int total) {
+    return '$total threads';
+  }
+
+  @override
+  String perf_diagThreadsDeadlock(int count) {
+    return '$count deadlocks detected';
+  }
+
+  @override
+  String get perf_diagThreadsNoDeadlock => 'No deadlocks detected';
+
+  @override
+  String get perf_diagThreadsHint =>
+      'Collected with jcmd Thread.print -l, including thread stacks, locks and ownable synchronizers.';
+
+  @override
+  String get perf_diagThreadDaemon => 'daemon';
+
+  @override
+  String perf_diagThreadPriority(int value) {
+    return 'priority $value';
+  }
+
+  @override
+  String perf_diagThreadFrames(int count) {
+    return '$count frames';
+  }
+
+  @override
+  String get perf_diagThreadLocks => 'Locks & synchronizers';
+
+  @override
+  String get perf_diagThreadStateRunnable => 'Runnable';
+
+  @override
+  String get perf_diagThreadStateBlocked => 'Blocked';
+
+  @override
+  String get perf_diagThreadStateWaiting => 'Waiting';
+
+  @override
+  String get perf_diagThreadStateTimedWaiting => 'Timed waiting';
+
+  @override
+  String get perf_diagThreadStateOther => 'Other';
+
+  @override
+  String perf_diagHistogramSummary(int classes, int instances) {
+    return '$classes classes · $instances instances';
+  }
+
+  @override
+  String perf_diagHistogramBytes(String bytes) {
+    return '$bytes total';
+  }
+
+  @override
+  String get perf_diagHistogramHint =>
+      'Collected with GC.class_histogram -all without triggering a full GC; sorted by retained bytes.';
+
+  @override
+  String get perf_diagHistogramEmpty => 'No heap histogram was returned.';
+
+  @override
+  String perf_diagHistogramTruncated(int count) {
+    return 'Showing the top $count classes';
+  }
+
+  @override
+  String get perf_diagVmVersion => 'JVM version';
+
+  @override
+  String get perf_diagVmUptime => 'Uptime';
+
+  @override
+  String get perf_diagVmFlags => 'JVM flags';
+
+  @override
+  String get perf_diagVmCommand => 'Command line';
+
+  @override
+  String get perf_diagVmHeap => 'GC heap info';
+
+  @override
+  String get perf_diagVmClasses => 'Class loading';
+
+  @override
+  String perf_diagVmClassesSummary(int loaded, int unloaded) {
+    return '$loaded classes loaded · $unloaded unloaded';
+  }
+
+  @override
+  String perf_diagVmClassBytes(String loaded, String time) {
+    return 'Class metadata $loaded · loading time $time';
+  }
+
+  @override
+  String get perf_diagVmCodeCache => 'Code cache';
+
+  @override
+  String get perf_diagVmClassloaders => 'Classloader stats';
+
+  @override
+  String get perf_diagVmToolchain => 'JDK toolchain';
+
+  @override
+  String get perf_diagBytecodeClassLabel => 'Class name';
+
+  @override
+  String get perf_diagBytecodeMethodLabel => 'Method (optional)';
+
+  @override
+  String get perf_diagBytecodeLineLabel => 'Line (optional)';
+
+  @override
+  String get perf_diagBytecodeClassHint =>
+      'e.g. com.example.MyServer or java.lang.String';
+
+  @override
+  String get perf_diagBytecodeLoad => 'Read bytecode';
+
+  @override
+  String get perf_diagBytecodeLoading =>
+      'Locating class file and disassembling…';
+
+  @override
+  String get perf_diagBytecodeMissingClass =>
+      'Enter a Java class name to inspect.';
+
+  @override
+  String perf_diagBytecodeOrigin(String origin) {
+    return 'Source: $origin';
+  }
+
+  @override
+  String perf_diagBytecodeClassSummary(String name, String version, int major) {
+    return '$name · Java $version (major $major)';
+  }
+
+  @override
+  String perf_diagBytecodeSource(String file) {
+    return 'Source file $file';
+  }
+
+  @override
+  String perf_diagBytecodeExtends(String name) {
+    return 'extends $name';
+  }
+
+  @override
+  String get perf_diagBytecodeMethod => 'Method';
+
+  @override
+  String get perf_diagBytecodeMethodPicker => 'Switch overload';
+
+  @override
+  String perf_diagBytecodeMeta(int stack, int locals, int length, int count) {
+    return 'max_stack $stack · max_locals $locals · $length bytes · $count instructions';
+  }
+
+  @override
+  String get perf_diagBytecodeCopy => 'Copy disassembly';
+
+  @override
+  String get perf_diagBytecodeCopied => 'Disassembly copied';
+
+  @override
+  String get perf_diagBytecodeNoMethod =>
+      'No method selected; pick one from the method list above.';
+
+  @override
+  String get perf_diagBytecodeNoMethods =>
+      'This class has no methods to disassemble.';
+
+  @override
+  String get perf_diagBytecodeNoCode =>
+      'This method has no Code attribute (native or abstract).';
+
+  @override
+  String get perf_diagBytecodeExcTable => 'Exception table';
+
+  @override
+  String get perf_diagBytecodeLocals => 'Local variables';
+
+  @override
+  String get perf_diagBytecodeLines => 'Line number table';
+
+  @override
+  String get perf_diagBytecodeFields => 'Fields';
+
+  @override
+  String get perf_diagBytecodeNoFields => 'This class has no fields.';
+
+  @override
+  String perf_diagBytecodeMatchLine(int line) {
+    return 'Matched method by line $line';
+  }
+
+  @override
+  String get perf_diagBytecodeInspect => 'View bytecode';
+
+  @override
+  String get perf_errorClassNotFound =>
+      'Bytecode for this class could not be found';
+
+  @override
+  String get perf_errorMethodNotFound => 'Method not found in this class';
+
+  @override
+  String get perf_errorClassTooLarge => 'Class file exceeds the size limit';
+
+  @override
+  String get perf_errorBytecodeFailed =>
+      'Failed to parse or disassemble the Java class file';
+
+  @override
+  String get perf_errorUnsupportedDiagnostics =>
+      'This diagnostic is not supported by the current performance monitor implementation';
+
+  @override
   String get perf_waitingTitle => 'Waiting for the instance to run';
 
   @override
@@ -5898,6 +6364,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get perf_metricGcHint => 'Cumulative since JVM start';
+
+  @override
+  String get perf_metricMetaspace => 'Metaspace';
+
+  @override
+  String get perf_metricMetaspaceHint => 'Used metaspace';
+
+  @override
+  String get perf_metricYoungGc => 'Young GC';
+
+  @override
+  String perf_metricYoungGcDetail(int count) {
+    return '$count collections';
+  }
+
+  @override
+  String get perf_metricYoungGcHint => 'Cumulative young GC pause';
+
+  @override
+  String get perf_metricFullGc => 'Full GC';
+
+  @override
+  String get perf_metricFullGcHint => 'Cumulative full GC pause';
+
+  @override
+  String get perf_metricConcurrentGc => 'Concurrent GC';
+
+  @override
+  String get perf_metricConcurrentGcHint => 'Cumulative concurrent cycle time';
 
   @override
   String get perf_metricThreads => 'Threads';
@@ -5996,6 +6491,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get perf_analysisNoAllocations =>
       'No object allocation samples were captured.';
+
+  @override
+  String perf_analysisMaxGcPause(String time) {
+    return 'Max GC pause $time';
+  }
+
+  @override
+  String perf_analysisThreadsActive(int count) {
+    return 'Active threads $count';
+  }
+
+  @override
+  String perf_analysisHeapUsed(String value) {
+    return 'Heap used $value';
+  }
 
   @override
   String get perf_hotMethodsTitle => 'Hot methods';

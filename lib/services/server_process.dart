@@ -189,7 +189,7 @@ class ServerProcessManager {
   /// 方法在进程启动后即返回（不等待退出）。
   ///
   /// 若进程已在运行则抛出 [StateError]；若可执行文件不存在则由底层抛出。
-  Future<void> start() async {
+  Future<void> start({bool enableNmt = false}) async {
     if (isRunning) {
       throw StateError('服务器实例 ${instance.name} 已在运行');
     }
@@ -205,7 +205,7 @@ class ServerProcessManager {
 
     try {
       // 启动命令合成：实例级 Java 选择（改写首项）→ 内存与优化参数注入。
-      final command = await _resolveStartCommand();
+      final command = await _resolveStartCommand(enableNmt: enableNmt);
       final parts = _parseCommand(command);
       final executable = parts.first;
       final args = parts.skip(1).toList();
@@ -234,7 +234,7 @@ class ServerProcessManager {
   /// 顺序：先把实例级 Java 选择替换进命令首项，再注入内存与优化参数。
   /// 启动命令首项不是 java（如 `./start.sh`）时两处都不改写，原样执行；
   /// 指定路径失效时抛 [JavaBinaryMissingException]（由调用方向 UI 透出）。
-  Future<String> _resolveStartCommand() async {
+  Future<String> _resolveStartCommand({bool enableNmt = false}) async {
     var command = instance.startCommand;
 
     final resolution = await JavaLauncher.resolveFor(instance);
@@ -247,11 +247,16 @@ class ServerProcessManager {
       );
     }
 
-    final plan = await JvmArgs.resolve(instance, baseCommand: command);
+    final plan = await JvmArgs.resolve(
+      instance,
+      baseCommand: command,
+      enableNmt: enableNmt,
+    );
     DevLog.instance.devAction(
       'server',
       '实例 ${instance.name} 堆内存 ${plan.maxMemoryMb == null ? '沿用命令' : '${plan.maxMemoryMb}M'}'
-          '（${plan.autoMemory ? '自动' : '手动'}），优化参数 ${plan.preset.name}',
+          '（${plan.autoMemory ? '自动' : '手动'}），优化参数 ${plan.preset.name}'
+          '${enableNmt ? '，本次启动临时启用 NMT（summary）' : ''}',
     );
     return plan.command;
   }
@@ -454,10 +459,17 @@ class ServerProcessManager {
   }
 
   /// 重启服务器：先 [stop]，等待进程退出（[onExit]）后再 [start]。
-  Future<void> restart() async {
+  ///
+  /// [enableNmt] 为 true 时仅在本次启动临时追加
+  /// `-XX:NativeMemoryTracking=summary`（不写回启动命令）。启动命令首项不是
+  /// java（如 shell 脚本）时无法安全注入，会在停止进程前直接抛出 [StateError]。
+  Future<void> restart({bool enableNmt = false}) async {
+    if (enableNmt && !JvmArgs.canInjectNmt(instance.startCommand)) {
+      throw StateError('当前启动命令首项不是 java，无法在重启时追加 NMT 启动参数');
+    }
     await stop();
     await onExit;
-    await start();
+    await start(enableNmt: enableNmt);
   }
 
   /// 释放日志流资源与轮询定时器。

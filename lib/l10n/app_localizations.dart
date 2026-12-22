@@ -9975,6 +9975,756 @@ abstract class AppLocalizations {
   /// **'每 2 秒刷新'**
   String get perf_liveRefresh;
 
+  /// 性能页诊断工具箱标题
+  ///
+  /// In zh, this message translates to:
+  /// **'诊断工具箱'**
+  String get perf_diagTitle;
+
+  /// 诊断工具箱说明
+  ///
+  /// In zh, this message translates to:
+  /// **'通过 JDK Attach 读取 JVM 内部诊断信息：Java 字节码、线程转储、堆对象直方图与 VM 运行状态。全部在后台执行，不注入代理、不重启实例。'**
+  String get perf_diagDescription;
+
+  /// 诊断工具：字节码标签
+  ///
+  /// In zh, this message translates to:
+  /// **'Java 字节码'**
+  String get perf_diagTabBytecode;
+
+  /// 诊断工具：线程转储标签
+  ///
+  /// In zh, this message translates to:
+  /// **'线程转储'**
+  String get perf_diagTabThreads;
+
+  /// 诊断工具：堆直方图标签
+  ///
+  /// In zh, this message translates to:
+  /// **'堆直方图'**
+  String get perf_diagTabHistogram;
+
+  /// 诊断工具：VM 信息标签
+  ///
+  /// In zh, this message translates to:
+  /// **'VM 信息'**
+  String get perf_diagTabVm;
+
+  /// 诊断工具：性能计数器标签
+  ///
+  /// In zh, this message translates to:
+  /// **'性能计数器'**
+  String get perf_diagTabCounters;
+
+  /// 性能计数器说明
+  ///
+  /// In zh, this message translates to:
+  /// **'通过 PerfCounter.print 读取 JVM 内部性能计数器，按命名空间分组，可搜索过滤。'**
+  String get perf_diagCounterHint;
+
+  /// 性能计数器搜索框提示
+  ///
+  /// In zh, this message translates to:
+  /// **'过滤计数器名称或值…'**
+  String get perf_diagCounterSearchHint;
+
+  /// 性能计数器为空
+  ///
+  /// In zh, this message translates to:
+  /// **'没有匹配的性能计数器。'**
+  String get perf_diagCounterEmpty;
+
+  /// 性能计数器总数
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个计数器'**
+  String perf_diagCounterCount(int count);
+
+  /// 过滤后显示的计数器数量
+  ///
+  /// In zh, this message translates to:
+  /// **'显示 {shown} / {total} 个'**
+  String perf_diagCounterShown(int shown, int total);
+
+  /// VM 信息：系统属性
+  ///
+  /// In zh, this message translates to:
+  /// **'系统属性'**
+  String get perf_diagVmSystemProps;
+
+  /// VM 信息：Native Memory Tracking
+  ///
+  /// In zh, this message translates to:
+  /// **'内存拆解'**
+  String get perf_diagVmNativeMemory;
+
+  /// 内存拆解：操作系统进程内存
+  ///
+  /// In zh, this message translates to:
+  /// **'进程内存（OS）'**
+  String get perf_diagVmOsMemory;
+
+  /// OS 工作集
+  ///
+  /// In zh, this message translates to:
+  /// **'工作集 RSS'**
+  String get perf_diagVmOsRss;
+
+  /// OS 峰值工作集
+  ///
+  /// In zh, this message translates to:
+  /// **'峰值工作集'**
+  String get perf_diagVmOsPeakRss;
+
+  /// OS 虚拟地址空间
+  ///
+  /// In zh, this message translates to:
+  /// **'虚拟地址空间'**
+  String get perf_diagVmOsVirtual;
+
+  /// OS 提交内存
+  ///
+  /// In zh, this message translates to:
+  /// **'提交内存'**
+  String get perf_diagVmOsCommit;
+
+  /// OS 峰值提交
+  ///
+  /// In zh, this message translates to:
+  /// **'峰值提交'**
+  String get perf_diagVmOsPeakCommit;
+
+  /// OS 交换区
+  ///
+  /// In zh, this message translates to:
+  /// **'交换区'**
+  String get perf_diagVmOsSwap;
+
+  /// OS 缺页次数
+  ///
+  /// In zh, this message translates to:
+  /// **'缺页次数'**
+  String get perf_diagVmOsPageFaults;
+
+  /// 内存拆解：JVM 已知区域
+  ///
+  /// In zh, this message translates to:
+  /// **'JVM 已知内存区域'**
+  String get perf_diagVmMemoryRegions;
+
+  /// Java 堆内存区域
+  ///
+  /// In zh, this message translates to:
+  /// **'Java 堆'**
+  String get perf_diagVmJavaHeap;
+
+  /// Metaspace 非 Class 区域
+  ///
+  /// In zh, this message translates to:
+  /// **'Metaspace（非 Class）'**
+  String get perf_diagVmMetaspaceNonClass;
+
+  /// Metaspace Class Space 区域
+  ///
+  /// In zh, this message translates to:
+  /// **'Class Space'**
+  String get perf_diagVmMetaspaceClass;
+
+  /// 已用 / 已提交
+  ///
+  /// In zh, this message translates to:
+  /// **'已用 {used} · 已提交 {committed}'**
+  String perf_diagVmUsedCommitted(String used, String committed);
+
+  /// 已用 / 容量
+  ///
+  /// In zh, this message translates to:
+  /// **'已用 {used} · 容量 {capacity}'**
+  String perf_diagVmUsedCapacity(String used, String capacity);
+
+  /// Metaspace 加载器与类数量
+  ///
+  /// In zh, this message translates to:
+  /// **'{loaders} 个加载器 · {classes} 个类（共享 {shared}）'**
+  String perf_diagVmMetaspaceLoaders(int loaders, int classes, int shared);
+
+  /// 保留空间
+  ///
+  /// In zh, this message translates to:
+  /// **'保留 {reserved}'**
+  String perf_diagVmMetaspaceReserved(String reserved);
+
+  /// 代码缓存明细
+  ///
+  /// In zh, this message translates to:
+  /// **'nmethods {nmethods} · blobs {blobs} · adapters {adapters}'**
+  String perf_diagVmCodeCacheDetail(int nmethods, int blobs, int adapters);
+
+  /// NMT 已开启汇总
+  ///
+  /// In zh, this message translates to:
+  /// **'NMT 已开启 · 保留 {reserved} · 提交 {committed}'**
+  String perf_diagVmNmtOn(String reserved, String committed);
+
+  /// NMT 未开启时的实测拆解说明
+  ///
+  /// In zh, this message translates to:
+  /// **'当前 JVM 未开启 NMT；以上为 OS 与 JVM 已知区域的实际占用。NMT 不能在运行时热开启，可点击下方「以 NMT 重启…」：应用会为本次启动临时追加 -XX:NativeMemoryTracking=summary 并重启实例，重启后自动按新 PID 读取线程栈、GC、编译器、内部等完整分类。'**
+  String get perf_diagVmNmtOff;
+
+  /// NMT 分类列表标题
+  ///
+  /// In zh, this message translates to:
+  /// **'NMT 分类'**
+  String get perf_diagVmNmtCategories;
+
+  /// NMT 保留
+  ///
+  /// In zh, this message translates to:
+  /// **'保留 {reserved}'**
+  String perf_diagVmNmtReserved(String reserved);
+
+  /// NMT 提交
+  ///
+  /// In zh, this message translates to:
+  /// **'提交 {committed}'**
+  String perf_diagVmNmtCommitted(String committed);
+
+  /// 保存当前内存拆解快照按钮
+  ///
+  /// In zh, this message translates to:
+  /// **'保存内存快照'**
+  String get perf_diagVmSaveSnapshot;
+
+  /// 快照保存中
+  ///
+  /// In zh, this message translates to:
+  /// **'正在保存快照…'**
+  String get perf_diagVmSavingSnapshot;
+
+  /// 快照保存成功提示
+  ///
+  /// In zh, this message translates to:
+  /// **'快照已保存：{path}'**
+  String perf_diagVmSnapshotSaved(String path);
+
+  /// 快照保存失败提示
+  ///
+  /// In zh, this message translates to:
+  /// **'保存快照失败：{error}'**
+  String perf_diagVmSnapshotFailed(String error);
+
+  /// 临时追加 NMT 参数并重启实例按钮
+  ///
+  /// In zh, this message translates to:
+  /// **'以 NMT 重启…'**
+  String get perf_diagNmtRestart;
+
+  /// NMT 重启进行中按钮文案
+  ///
+  /// In zh, this message translates to:
+  /// **'正在以 NMT 重启…'**
+  String get perf_diagNmtRestarting;
+
+  /// NMT 重启确认弹窗标题
+  ///
+  /// In zh, this message translates to:
+  /// **'以 NMT 重启实例？'**
+  String get perf_diagNmtRestartTitle;
+
+  /// NMT 重启确认弹窗说明
+  ///
+  /// In zh, this message translates to:
+  /// **'将向本次启动临时追加 -XX:NativeMemoryTracking=summary 并重启实例。重启期间服务器会中断，玩家将断开连接；该参数仅本次启动生效，不会写入启动命令。'**
+  String get perf_diagNmtRestartDescription;
+
+  /// NMT 重启前保存快照复选框
+  ///
+  /// In zh, this message translates to:
+  /// **'重启前保存内存快照'**
+  String get perf_diagNmtRestartSaveSnapshot;
+
+  /// NMT 重启前保存快照复选框说明
+  ///
+  /// In zh, this message translates to:
+  /// **'保存到实例性能目录的 nmt 子目录，便于重启后对比。'**
+  String get perf_diagNmtRestartSaveSnapshotHint;
+
+  /// NMT 重启确认按钮
+  ///
+  /// In zh, this message translates to:
+  /// **'重启'**
+  String get perf_diagNmtRestartConfirm;
+
+  /// 保存快照并重启确认按钮
+  ///
+  /// In zh, this message translates to:
+  /// **'保存并重启'**
+  String get perf_diagNmtRestartConfirmSave;
+
+  /// 启动命令无法注入 NMT 参数提示
+  ///
+  /// In zh, this message translates to:
+  /// **'当前启动命令首项不是 java，无法追加 NMT 参数；仅支持以 java 直接启动的实例（如 java -jar ...）。'**
+  String get perf_diagNmtRestartUnsupported;
+
+  /// NMT 重启期间离线占位提示
+  ///
+  /// In zh, this message translates to:
+  /// **'正在以 NMT 重启，等待新的 JVM 进程…'**
+  String get perf_diagNmtRestartWaiting;
+
+  /// NMT 重启后新 PID 采集中提示
+  ///
+  /// In zh, this message translates to:
+  /// **'新进程已启动，正在读取内存数据…'**
+  String get perf_diagNmtRestartReloading;
+
+  /// NMT 重启后读取成功提示
+  ///
+  /// In zh, this message translates to:
+  /// **'已以 NMT 重启并读取内存拆解数据'**
+  String get perf_diagNmtRestartLoaded;
+
+  /// NMT 重启后仍未启用提示
+  ///
+  /// In zh, this message translates to:
+  /// **'重启完成，但目标 JVM 未报告 NMT 已启用；请检查启动命令与 JDK 版本。'**
+  String get perf_diagNmtRestartNotEnabled;
+
+  /// NMT 重启失败提示
+  ///
+  /// In zh, this message translates to:
+  /// **'以 NMT 重启失败：{error}'**
+  String perf_diagNmtRestartFailed(String error);
+
+  /// JVMTI 无法提取隐藏类字节码
+  ///
+  /// In zh, this message translates to:
+  /// **'隐藏类 / 内存类字节码不可用'**
+  String get perf_errorHiddenClassUnavailable;
+
+  /// NMT 未开启提示
+  ///
+  /// In zh, this message translates to:
+  /// **'未启用 Native Memory Tracking；在启动参数加入 -XX:NativeMemoryTracking=summary 后可查看。'**
+  String get perf_diagVmNativeMemoryDisabled;
+
+  /// VM 信息：JIT 编译统计
+  ///
+  /// In zh, this message translates to:
+  /// **'JIT 编译统计'**
+  String get perf_diagVmCompiler;
+
+  /// JIT 编译统计汇总
+  ///
+  /// In zh, this message translates to:
+  /// **'已编译 {compiled} · 失败 {failed} · 无效 {invalid}'**
+  String perf_diagVmCompilerSummary(int compiled, int failed, int invalid);
+
+  /// JIT 编译耗时
+  ///
+  /// In zh, this message translates to:
+  /// **'编译耗时 {time}'**
+  String perf_diagVmCompilerTime(String time);
+
+  /// 最近编译失败的方法
+  ///
+  /// In zh, this message translates to:
+  /// **'最近失败方法 {method}'**
+  String perf_diagVmCompilerFailedMethod(String method);
+
+  /// GC 堆用量摘要
+  ///
+  /// In zh, this message translates to:
+  /// **'堆已用 {used} / 总量 {total}'**
+  String perf_diagVmHeapUsed(String used, String total);
+
+  /// 系统属性数量
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 项'**
+  String perf_diagVmPropsCount(int count);
+
+  /// 离线时诊断工具提示
+  ///
+  /// In zh, this message translates to:
+  /// **'实例运行并连接 JDK Attach 后才能采集该诊断信息；字节码读取在实例停止后仍可使用。'**
+  String get perf_diagNeedLive;
+
+  /// 重新采集诊断数据按钮
+  ///
+  /// In zh, this message translates to:
+  /// **'重新采集'**
+  String get perf_diagRefresh;
+
+  /// 诊断数据采集中
+  ///
+  /// In zh, this message translates to:
+  /// **'正在采集诊断数据…'**
+  String get perf_diagLoading;
+
+  /// 线程转储线程总数
+  ///
+  /// In zh, this message translates to:
+  /// **'{total} 个线程'**
+  String perf_diagThreadsSummary(int total);
+
+  /// 线程转储死锁数量
+  ///
+  /// In zh, this message translates to:
+  /// **'检测到 {count} 个死锁'**
+  String perf_diagThreadsDeadlock(int count);
+
+  /// 没有死锁
+  ///
+  /// In zh, this message translates to:
+  /// **'未检测到死锁'**
+  String get perf_diagThreadsNoDeadlock;
+
+  /// 线程转储口径说明
+  ///
+  /// In zh, this message translates to:
+  /// **'由 jcmd Thread.print -l 采集，包含线程栈、锁与 ownable synchronizer。'**
+  String get perf_diagThreadsHint;
+
+  /// 守护线程标记
+  ///
+  /// In zh, this message translates to:
+  /// **'守护线程'**
+  String get perf_diagThreadDaemon;
+
+  /// 线程优先级
+  ///
+  /// In zh, this message translates to:
+  /// **'优先级 {value}'**
+  String perf_diagThreadPriority(int value);
+
+  /// 线程栈帧数量
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个栈帧'**
+  String perf_diagThreadFrames(int count);
+
+  /// 线程持有的锁
+  ///
+  /// In zh, this message translates to:
+  /// **'锁与同步器'**
+  String get perf_diagThreadLocks;
+
+  /// 线程状态 RUNNABLE
+  ///
+  /// In zh, this message translates to:
+  /// **'运行'**
+  String get perf_diagThreadStateRunnable;
+
+  /// 线程状态 BLOCKED
+  ///
+  /// In zh, this message translates to:
+  /// **'阻塞'**
+  String get perf_diagThreadStateBlocked;
+
+  /// 线程状态 WAITING
+  ///
+  /// In zh, this message translates to:
+  /// **'等待'**
+  String get perf_diagThreadStateWaiting;
+
+  /// 线程状态 TIMED_WAITING
+  ///
+  /// In zh, this message translates to:
+  /// **'限时等待'**
+  String get perf_diagThreadStateTimedWaiting;
+
+  /// 其它线程状态
+  ///
+  /// In zh, this message translates to:
+  /// **'其他'**
+  String get perf_diagThreadStateOther;
+
+  /// 堆直方图汇总
+  ///
+  /// In zh, this message translates to:
+  /// **'{classes} 个类 · {instances} 个实例'**
+  String perf_diagHistogramSummary(int classes, int instances);
+
+  /// 堆直方图对象总字节数
+  ///
+  /// In zh, this message translates to:
+  /// **'实例总大小 {bytes}'**
+  String perf_diagHistogramBytes(String bytes);
+
+  /// 堆直方图说明
+  ///
+  /// In zh, this message translates to:
+  /// **'使用 GC.class_histogram -all 采集，不触发 Full GC；按对象占用字节数排序。'**
+  String get perf_diagHistogramHint;
+
+  /// 堆直方图为空
+  ///
+  /// In zh, this message translates to:
+  /// **'没有读取到堆对象直方图。'**
+  String get perf_diagHistogramEmpty;
+
+  /// 堆直方图截断提示
+  ///
+  /// In zh, this message translates to:
+  /// **'仅展示前 {count} 个类'**
+  String perf_diagHistogramTruncated(int count);
+
+  /// VM 信息：版本
+  ///
+  /// In zh, this message translates to:
+  /// **'JVM 版本'**
+  String get perf_diagVmVersion;
+
+  /// VM 信息：运行时长
+  ///
+  /// In zh, this message translates to:
+  /// **'运行时长'**
+  String get perf_diagVmUptime;
+
+  /// VM 信息：flags
+  ///
+  /// In zh, this message translates to:
+  /// **'JVM 启动参数'**
+  String get perf_diagVmFlags;
+
+  /// VM 信息：命令行
+  ///
+  /// In zh, this message translates to:
+  /// **'启动命令'**
+  String get perf_diagVmCommand;
+
+  /// VM 信息：堆信息
+  ///
+  /// In zh, this message translates to:
+  /// **'GC 堆信息'**
+  String get perf_diagVmHeap;
+
+  /// VM 信息：类加载
+  ///
+  /// In zh, this message translates to:
+  /// **'类加载统计'**
+  String get perf_diagVmClasses;
+
+  /// 类加载统计汇总
+  ///
+  /// In zh, this message translates to:
+  /// **'已加载 {loaded} 个类 · 已卸载 {unloaded} 个'**
+  String perf_diagVmClassesSummary(int loaded, int unloaded);
+
+  /// 类元数据与加载耗时
+  ///
+  /// In zh, this message translates to:
+  /// **'类元数据 {loaded} · 类加载耗时 {time}'**
+  String perf_diagVmClassBytes(String loaded, String time);
+
+  /// VM 信息：代码缓存
+  ///
+  /// In zh, this message translates to:
+  /// **'代码缓存'**
+  String get perf_diagVmCodeCache;
+
+  /// VM 信息：类加载器统计
+  ///
+  /// In zh, this message translates to:
+  /// **'类加载器统计'**
+  String get perf_diagVmClassloaders;
+
+  /// 诊断：JDK 工具链信息
+  ///
+  /// In zh, this message translates to:
+  /// **'JDK 工具链'**
+  String get perf_diagVmToolchain;
+
+  /// 字节码查看器：类名输入框
+  ///
+  /// In zh, this message translates to:
+  /// **'类名'**
+  String get perf_diagBytecodeClassLabel;
+
+  /// 字节码查看器：方法名输入框
+  ///
+  /// In zh, this message translates to:
+  /// **'方法（可选）'**
+  String get perf_diagBytecodeMethodLabel;
+
+  /// 字节码查看器：行号输入框
+  ///
+  /// In zh, this message translates to:
+  /// **'行号（可选）'**
+  String get perf_diagBytecodeLineLabel;
+
+  /// 类名输入提示
+  ///
+  /// In zh, this message translates to:
+  /// **'例如 com.example.MyServer 或 java.lang.String'**
+  String get perf_diagBytecodeClassHint;
+
+  /// 读取字节码按钮
+  ///
+  /// In zh, this message translates to:
+  /// **'读取字节码'**
+  String get perf_diagBytecodeLoad;
+
+  /// 字节码加载中
+  ///
+  /// In zh, this message translates to:
+  /// **'正在定位 class 文件并反汇编…'**
+  String get perf_diagBytecodeLoading;
+
+  /// 未输入类名
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入要读取的 Java 类名。'**
+  String get perf_diagBytecodeMissingClass;
+
+  /// class 文件来源
+  ///
+  /// In zh, this message translates to:
+  /// **'来源：{origin}'**
+  String perf_diagBytecodeOrigin(String origin);
+
+  /// 类版本摘要
+  ///
+  /// In zh, this message translates to:
+  /// **'{name} · Java {version}（major {major}）'**
+  String perf_diagBytecodeClassSummary(String name, String version, int major);
+
+  /// 源文件
+  ///
+  /// In zh, this message translates to:
+  /// **'源文件 {file}'**
+  String perf_diagBytecodeSource(String file);
+
+  /// 父类
+  ///
+  /// In zh, this message translates to:
+  /// **'继承 {name}'**
+  String perf_diagBytecodeExtends(String name);
+
+  /// 方法区标题
+  ///
+  /// In zh, this message translates to:
+  /// **'方法'**
+  String get perf_diagBytecodeMethod;
+
+  /// 方法选择器标签
+  ///
+  /// In zh, this message translates to:
+  /// **'切换重载方法'**
+  String get perf_diagBytecodeMethodPicker;
+
+  /// 方法 Code 属性摘要
+  ///
+  /// In zh, this message translates to:
+  /// **'max_stack {stack} · max_locals {locals} · {length} 字节 · {count} 条指令'**
+  String perf_diagBytecodeMeta(int stack, int locals, int length, int count);
+
+  /// 复制字节码反汇编文本
+  ///
+  /// In zh, this message translates to:
+  /// **'复制反汇编'**
+  String get perf_diagBytecodeCopy;
+
+  /// 已复制提示
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制反汇编文本'**
+  String get perf_diagBytecodeCopied;
+
+  /// 未选择方法
+  ///
+  /// In zh, this message translates to:
+  /// **'未指定方法；请从上方方法列表选择要查看的方法。'**
+  String get perf_diagBytecodeNoMethod;
+
+  /// 类没有方法
+  ///
+  /// In zh, this message translates to:
+  /// **'该类没有可反汇编的方法。'**
+  String get perf_diagBytecodeNoMethods;
+
+  /// 方法无字节码
+  ///
+  /// In zh, this message translates to:
+  /// **'该方法没有 Code 属性（native 或 abstract）。'**
+  String get perf_diagBytecodeNoCode;
+
+  /// 异常表标题
+  ///
+  /// In zh, this message translates to:
+  /// **'异常表'**
+  String get perf_diagBytecodeExcTable;
+
+  /// 局部变量表标题
+  ///
+  /// In zh, this message translates to:
+  /// **'局部变量表'**
+  String get perf_diagBytecodeLocals;
+
+  /// 行号表标题
+  ///
+  /// In zh, this message translates to:
+  /// **'行号表'**
+  String get perf_diagBytecodeLines;
+
+  /// 字段区标题
+  ///
+  /// In zh, this message translates to:
+  /// **'字段'**
+  String get perf_diagBytecodeFields;
+
+  /// 类没有字段
+  ///
+  /// In zh, this message translates to:
+  /// **'该类没有字段。'**
+  String get perf_diagBytecodeNoFields;
+
+  /// 按行号匹配方法的提示
+  ///
+  /// In zh, this message translates to:
+  /// **'按行号 {line} 匹配方法'**
+  String perf_diagBytecodeMatchLine(int line);
+
+  /// 查看方法字节码按钮提示
+  ///
+  /// In zh, this message translates to:
+  /// **'查看字节码'**
+  String get perf_diagBytecodeInspect;
+
+  /// 字节码读取：class 不存在
+  ///
+  /// In zh, this message translates to:
+  /// **'找不到该类的字节码文件'**
+  String get perf_errorClassNotFound;
+
+  /// 字节码读取：方法不存在
+  ///
+  /// In zh, this message translates to:
+  /// **'类中找不到指定的方法'**
+  String get perf_errorMethodNotFound;
+
+  /// 字节码读取：class 过大
+  ///
+  /// In zh, this message translates to:
+  /// **'class 文件超过大小上限'**
+  String get perf_errorClassTooLarge;
+
+  /// 字节码读取：解析失败
+  ///
+  /// In zh, this message translates to:
+  /// **'Java class 文件解析或反汇编失败'**
+  String get perf_errorBytecodeFailed;
+
+  /// 诊断功能不受支持
+  ///
+  /// In zh, this message translates to:
+  /// **'当前性能监测器实现不支持该诊断功能'**
+  String get perf_errorUnsupportedDiagnostics;
+
   /// 实例未进入运行状态时的性能页提示标题
   ///
   /// In zh, this message translates to:
@@ -10100,6 +10850,60 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'启动以来累计'**
   String get perf_metricGcHint;
+
+  /// Metaspace 指标卡标题
+  ///
+  /// In zh, this message translates to:
+  /// **'元空间'**
+  String get perf_metricMetaspace;
+
+  /// Metaspace 指标卡口径
+  ///
+  /// In zh, this message translates to:
+  /// **'Metaspace 已用'**
+  String get perf_metricMetaspaceHint;
+
+  /// Young GC 指标卡标题
+  ///
+  /// In zh, this message translates to:
+  /// **'Young GC'**
+  String get perf_metricYoungGc;
+
+  /// Young/Full GC 次数
+  ///
+  /// In zh, this message translates to:
+  /// **'共 {count} 次回收'**
+  String perf_metricYoungGcDetail(int count);
+
+  /// Young GC 暂停口径
+  ///
+  /// In zh, this message translates to:
+  /// **'新生代回收累计暂停'**
+  String get perf_metricYoungGcHint;
+
+  /// Full GC 指标卡标题
+  ///
+  /// In zh, this message translates to:
+  /// **'Full GC'**
+  String get perf_metricFullGc;
+
+  /// Full GC 暂停口径
+  ///
+  /// In zh, this message translates to:
+  /// **'老年代 / 整堆回收累计暂停'**
+  String get perf_metricFullGcHint;
+
+  /// 并发 GC 指标卡标题
+  ///
+  /// In zh, this message translates to:
+  /// **'并发 GC'**
+  String get perf_metricConcurrentGc;
+
+  /// 并发 GC 耗时口径
+  ///
+  /// In zh, this message translates to:
+  /// **'并发周期累计耗时'**
+  String get perf_metricConcurrentGcHint;
 
   /// 线程数指标卡标题
   ///
@@ -10262,6 +11066,24 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'本次记录没有采集到对象分配样本。'**
   String get perf_analysisNoAllocations;
+
+  /// JFR 分析：最大单次 GC 暂停
+  ///
+  /// In zh, this message translates to:
+  /// **'最大 GC 暂停 {time}'**
+  String perf_analysisMaxGcPause(String time);
+
+  /// JFR 分析：活跃线程数
+  ///
+  /// In zh, this message translates to:
+  /// **'活跃线程 {count}'**
+  String perf_analysisThreadsActive(int count);
+
+  /// JFR 分析：堆使用量
+  ///
+  /// In zh, this message translates to:
+  /// **'堆使用 {value}'**
+  String perf_analysisHeapUsed(String value);
 
   /// 热点方法列表标题
   ///

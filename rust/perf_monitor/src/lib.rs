@@ -10,7 +10,10 @@
 //! - Rust 管理 `.jfr` 记录的创建、列举、删除以及调用外部 JMC。
 //! Flutter 只负责 UI 和调度（在后台 isolate 中调用这些同步 FFI 操作）。
 
+mod agent;
 mod analyze;
+mod bytecode;
+mod diagnostics;
 mod jdk;
 mod process;
 
@@ -576,6 +579,11 @@ fn dispatch(op: &str, args: &Value) -> ApiResult<Value> {
         "delete_recording" => delete_recording(args),
         "open_in_jmc" => open_in_jmc(args),
         "open_recordings_directory" => open_recordings_directory(args),
+        "read_bytecode" => bytecode::read_bytecode(args),
+        "diagnose_threads" => diagnostics::thread_dump(args),
+        "diagnose_heap_histogram" => diagnostics::heap_histogram(args),
+        "diagnose_vm" => diagnostics::vm_info(args),
+        "diagnose_perf_counters" => diagnostics::perf_counters(args),
         _ => Err(ApiError::new(
             "invalid_arguments",
             format!("未知操作：{op}"),
@@ -596,6 +604,21 @@ fn into_c_string(value: &Value) -> *mut c_char {
             .unwrap()
         })
         .into_raw()
+}
+
+/// 原生 JVMTI 代理入口：仅当 `read_bytecode` 在磁盘上找不到 class（隐藏类或
+/// 自定义类加载器在内存中定义的类）时，由 `jcmd JVMTI.agent_load` 把本动态库
+/// 临时加载到目标 JVM 中，读取常量池与方法字节码后写出重建的 class 文件。
+///
+/// # Safety
+/// `jvm` 与 `options` 由 JVM Attach 机制传入；本函数不注册事件、不启动线程。
+#[no_mangle]
+pub unsafe extern "system" fn Agent_OnAttach(
+    jvm: *mut *const std::ffi::c_void,
+    options: *const c_char,
+    _reserved: *mut std::ffi::c_void,
+) -> i32 {
+    agent::on_attach(jvm, options)
 }
 
 /// 性能监测器唯一 FFI 入口。

@@ -8,7 +8,15 @@ use std::collections::VecDeque;
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
-pub use platform::{process_image, process_stats};
+pub use platform::{process_image, process_memory_details, process_stats};
+
+/// 目标 PID 是否仍然存活。
+///
+/// 以进程表快照为准，而不是 PID 缓存或 OpenProcess 句柄；进程退出后缓存里的
+/// JVM 映射可能仍指向旧 PID，诊断入口必须先调用本函数拦截陈旧 PID。
+pub fn process_exists(pid: u32) -> bool {
+    pid > 0 && platform::process_table().iter().any(|node| node.pid == pid)
+}
 
 struct ProcessNode {
     pid: u32,
@@ -98,6 +106,17 @@ pub struct ProcessStats {
     pub cpu_seconds: f64,
     pub rss_bytes: u64,
     pub thread_count: Option<u32>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ProcessMemoryDetails {
+    pub rss_bytes: u64,
+    pub peak_rss_bytes: Option<u64>,
+    pub virtual_bytes: Option<u64>,
+    pub commit_bytes: Option<u64>,
+    pub peak_commit_bytes: Option<u64>,
+    pub swap_bytes: Option<u64>,
+    pub page_faults: Option<u64>,
 }
 
 #[derive(Clone, Copy)]
@@ -278,6 +297,34 @@ mod platform {
             })
         }
     }
+
+    pub fn process_memory_details(pid: u32) -> Option<super::ProcessMemoryDetails> {
+        unsafe {
+            let mut handle = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, 0, pid);
+            if handle.is_null() {
+                handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+            }
+            if handle.is_null() {
+                return None;
+            }
+            let mut counters: PROCESS_MEMORY_COUNTERS = std::mem::zeroed();
+            counters.cb = std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
+            let ok = GetProcessMemoryInfo(handle, &mut counters, counters.cb);
+            CloseHandle(handle);
+            if ok == 0 {
+                return None;
+            }
+            Some(super::ProcessMemoryDetails {
+                rss_bytes: counters.WorkingSetSize as u64,
+                peak_rss_bytes: Some(counters.PeakWorkingSetSize as u64),
+                virtual_bytes: None,
+                commit_bytes: Some(counters.PagefileUsage as u64),
+                peak_commit_bytes: Some(counters.PeakPagefileUsage as u64),
+                swap_bytes: None,
+                page_faults: Some(counters.PageFaultCount as u64),
+            })
+        }
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -357,6 +404,40 @@ mod platform {
             cpu_seconds: (utime + stime) / ticks_per_second,
             rss_bytes: (rss_pages * page_size).max(0.0) as u64,
             thread_count: threads,
+        })
+    }
+
+    fn parse_status_kb(status: &str, key: &str) -> Option<u64> {
+        let line = status.lines().find(|line| line.trim_start().starts_with(key))?;
+        let rest = line.split_once(':')?.1.trim();
+        let number: String = rest.chars().take_while(|ch| ch.is_ascii_digit()).collect();
+        let kb: u64 = number.parse().ok()?;
+        Some(kb.saturating_mul(1024))
+    }
+
+    pub fn process_memory_details(pid: u32) -> Option<super::ProcessMemoryDetails> {
+        let status = fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
+        let rss_bytes = parse_status_kb(&status, "VmRSS:")?;
+        let peak_rss_bytes = parse_status_kb(&status, "VmHWM:");
+        let virtual_bytes = parse_status_kb(&status, "VmSize:");
+        let swap_bytes = parse_status_kb(&status, "VmSwap:");
+        let page_faults = fs::read_to_string(format!("/proc/{pid}/stat"))
+            .ok()
+            .and_then(|stat| {
+                let close = stat.rfind(')')?;
+                let fields: Vec<&str> = stat[close + 1..].split_whitespace().collect();
+                let minflt: u64 = fields.get(7)?.parse().ok()?;
+                let majflt: u64 = fields.get(9)?.parse().ok()?;
+                Some(minflt.saturating_add(majflt))
+            });
+        Some(super::ProcessMemoryDetails {
+            rss_bytes,
+            peak_rss_bytes,
+            virtual_bytes,
+            commit_bytes: None,
+            peak_commit_bytes: None,
+            swap_bytes,
+            page_faults,
         })
     }
 }
@@ -469,6 +550,27 @@ mod platform {
             thread_count: None,
         })
     }
+
+    pub fn process_memory_details(pid: u32) -> Option<super::ProcessMemoryDetails> {
+        let pid_text = pid.to_string();
+        let text = run_ps(
+            &["-p", &pid_text, "-o", "rss=,vsz="],
+            Duration::from_secs(3),
+        )
+        .ok()?;
+        let mut fields = text.split_whitespace();
+        let rss_kb: f64 = fields.next()?.parse().ok()?;
+        let vsz_kb: f64 = fields.next().and_then(|value| value.parse().ok()).unwrap_or(0.0);
+        Some(super::ProcessMemoryDetails {
+            rss_bytes: (rss_kb * 1024.0).max(0.0) as u64,
+            peak_rss_bytes: None,
+            virtual_bytes: (vsz_kb > 0.0).then_some((vsz_kb * 1024.0).max(0.0) as u64),
+            commit_bytes: None,
+            peak_commit_bytes: None,
+            swap_bytes: None,
+            page_faults: None,
+        })
+    }
 }
 
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
@@ -509,5 +611,11 @@ mod tests {
         let table = vec![node(30, 1, "cmd.exe")];
         assert_eq!(candidate_pids(30, table), vec![30]);
         assert_eq!(candidate_pids(999, vec![]), vec![999]);
+    }
+
+    #[test]
+    fn process_exists_checks_current_and_rejects_zero() {
+        assert!(process_exists(std::process::id()));
+        assert!(!process_exists(0));
     }
 }

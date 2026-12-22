@@ -59,6 +59,27 @@ class JvmArgs {
     'javaw.exe',
   };
 
+  /// NMT 启动参数前缀与 summary 参数。
+  ///
+  /// NMT 只能在 JVM 启动时开启（运行时 `VM.set_flag` 会被 HotSpot 拒绝），
+  /// 因此由性能页的「以 NMT 重启」在本次启动时临时注入，不写入启动命令。
+  static const String nmtFlagPrefix = '-XX:NativeMemoryTracking=';
+  static const String nmtSummaryFlag = '${nmtFlagPrefix}summary';
+
+  /// 启动命令首项是否为 java（只有能改写首项的命令才能安全追加 JVM 参数）。
+  static bool canInjectNmt(String command) =>
+      JavaLauncher.usesJavaExecutable(command);
+
+  /// 命令里是否已经显式启用 NMT（summary 或 detail）。
+  static bool hasNmtEnabledFlag(String command) {
+    final tokens = _tokens(command);
+    return tokens.any(
+      (token) =>
+          token == '${nmtFlagPrefix}summary' ||
+          token == '${nmtFlagPrefix}detail',
+    );
+  }
+
   /// 解析实例本次启动的内存与优化参数，并返回合成后的命令。
   ///
   /// [baseCommand] 用于传入已完成 Java 可执行文件替换的命令；为空时
@@ -68,6 +89,7 @@ class JvmArgs {
     ServerInstance instance, {
     String? baseCommand,
     SystemMemoryInfo? memory,
+    bool enableNmt = false,
   }) async {
     final info = memory ?? await SystemMemory.detect();
     final upperBound = MemoryAllocator.manualUpperBoundMb(info.availableBytes);
@@ -91,6 +113,7 @@ class JvmArgs {
       base,
       maxMemoryMb: maxMemoryMb,
       preset: instance.jvmPreset,
+      enableNmt: enableNmt,
     );
 
     return JvmPlan(
@@ -111,6 +134,7 @@ class JvmArgs {
     String command, {
     required int? maxMemoryMb,
     required JvmPreset preset,
+    bool enableNmt = false,
   }) {
     final split = JavaLauncher.splitFirstToken(command);
     if (split == null) return command;
@@ -133,6 +157,11 @@ class JvmArgs {
     for (final flag in preset.flags) {
       if (!existing.contains(flag)) injected.add(flag);
     }
+    if (enableNmt && !hasNmtEnabledFlag(command)) {
+      // 已显式写 off / 未知值时替换为 summary，避免重复参数取决于先后顺序。
+      rest = _stripNmtFlags(rest);
+      injected.add(nmtSummaryFlag);
+    }
     if (injected.isEmpty) return command;
 
     final head = JavaLauncher.quoteExecutable(executable);
@@ -148,6 +177,18 @@ class JvmArgs {
     // 命令以 -Xms 开头（首个 token 不是 java）时上面的正则覆盖不到，
     // 这里再处理一次行首情形。
     return stripped.replaceFirst(RegExp(r'^\s*-Xm[sx]\S*'), '');
+  }
+
+  /// 删除命令行中的 `-XX:NativeMemoryTracking=...` 参数（仅用于临时覆盖）。
+  static String _stripNmtFlags(String source) {
+    final stripped = source.replaceAll(
+      RegExp(r'\s+-XX:NativeMemoryTracking=\S+'),
+      '',
+    );
+    return stripped.replaceFirst(
+      RegExp(r'^\s*-XX:NativeMemoryTracking=\S+'),
+      '',
+    );
   }
 
   /// 粗略切分命令行 token（用于判断某个参数是否已存在）。
