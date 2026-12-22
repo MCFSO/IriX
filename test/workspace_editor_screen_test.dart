@@ -40,17 +40,27 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       }
     });
-    // 保存是异步链路：文件写完后还要一次 setState 才会把 dirty 置回 false。
-    // 只等文件内容会与界面状态产生竞态——CI 上偶发「关闭」弹出未保存确认框。
-    for (var i = 0; i < 20; i++) {
+    // 保存是异步链路：文件写完后还要 stat / setState 才会把 dirty 置回 false
+    // 并把 _busy 置回 false。只等文件内容或 SnackBar 会与界面状态产生竞态，
+    // 这里等到「已保存」出现且状态栏 busy 指示器消失再继续。
+    for (var i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 50));
-      if (find.textContaining('已保存').evaluate().isNotEmpty) break;
+      final saved = find.textContaining('已保存').evaluate().isNotEmpty;
+      final busy = find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
+      if (saved && !busy) break;
     }
 
     expect(file.readAsStringSync(), 'motd=World\r\n');
     await tester.tap(find.byTooltip('关闭'));
-    // 关闭同样是 async（内部 await 脏检查），单帧不足以保证移除编辑区。
-    await tester.pumpAndSettle();
+    // 关闭同样是 async（内部 await 脏检查）。不能用 pumpAndSettle：SnackBar
+    // 与聚焦输入框的光标闪烁会持续调度帧，CI 上会超时；改为有界轮询直到编辑区移除。
+    for (
+      var i = 0;
+      i < 40 && find.byType(TextField).evaluate().isNotEmpty;
+      i++
+    ) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
     expect(find.byType(TextField), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
