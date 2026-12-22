@@ -132,8 +132,12 @@ Future<InstallTarget?> pickInstallTarget(BuildContext context) async {
 Future<InstallTarget?> _pickLocal(BuildContext context) async {
   final state = context.read<AppState>();
   final instances = state.instances;
-  // 若有选中的实例直接使用。
-  if (state.selected != null) return InstallTarget.local(state.selected!);
+  // 只有一个本地实例时无需选择。
+  if (instances.length == 1) return InstallTarget.local(instances.first);
+  if (instances.isEmpty) return null;
+  // 有多个实例时必须让用户明确选择目标；不能用当前选中的实例兜底，
+  // 否则安装会静默落到首页选中的那个实例，用户没有选择机会。
+  final selected = state.selected;
   if (!context.mounted) return null;
   return showAppDialog<InstallTarget>(context, (ctx) {
     return AlertDialog(
@@ -145,10 +149,12 @@ Future<InstallTarget?> _pickLocal(BuildContext context) async {
           itemCount: instances.length,
           itemBuilder: (context, index) {
             final instance = instances[index];
+            final isSelected = instance.id == selected?.id;
             return ListTile(
               leading: const Icon(Icons.storage),
               title: Text(instance.name),
               subtitle: Text(instance.rootPath),
+              trailing: isSelected ? const Icon(Icons.check) : null,
               onTap: () => Navigator.pop(ctx, InstallTarget.local(instance)),
             );
           },

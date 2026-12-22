@@ -158,19 +158,42 @@ class _InstanceDetailScreenState extends State<InstanceDetailScreen> {
         }
       });
       // 自动滚动到底部。
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scrollController.hasClients) {
-          _scrollController.animateTo(
-            _scrollController.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 100),
-            curve: Curves.easeOut,
-          );
-        }
-      });
+      _scrollToBottom();
     });
     // 回放日志文件历史尾部：打开终端即可看到此前输出
     // （含启动器关闭期间服务器持续写入的日志）。
     unawaited(_seedHistory());
+  }
+
+  /// 滚动到日志底部（最新一行）。
+  ///
+  /// [animated] 为 false 时用于首次回放历史：直接定位到底部，避免停在旧日志开头。
+  void _scrollToBottom({bool animated = true}) {
+    if (animated) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scrollController.hasClients) return;
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 100),
+          curve: Curves.easeOut,
+        );
+      });
+      return;
+    }
+    // 懒加载列表在条目尚未布局时 maxScrollExtent 只是估算值；跳到估算位置后
+    // 会继续构建后续条目并改写 maxScrollExtent，因此逐帧校正直到真正到底。
+    var attempts = 0;
+    void settle() {
+      if (!mounted || !_scrollController.hasClients) return;
+      final position = _scrollController.position;
+      if (position.pixels + 0.5 < position.maxScrollExtent && attempts < 60) {
+        attempts++;
+        _scrollController.jumpTo(position.maxScrollExtent);
+        WidgetsBinding.instance.addPostFrameCallback((_) => settle());
+      }
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => settle());
   }
 
   /// 从日志文件回放历史尾部到终端。
@@ -187,6 +210,9 @@ class _InstanceDetailScreenState extends State<InstanceDetailScreen> {
           _logs.removeRange(0, _logs.length - 2000);
         }
       });
+      // 历史回放是整段追加的，不会走单行日志的自动滚动；这里直接定位到末尾，
+      // 保证进入实例后看到的是最新日志而不是日志文件开头。
+      _scrollToBottom(animated: false);
     } catch (_) {
       // 历史回放失败不影响实时日志。
     }

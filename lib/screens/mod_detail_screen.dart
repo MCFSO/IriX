@@ -187,12 +187,22 @@ class _ModDetailScreenState extends State<ModDetailScreen> {
     );
     if (mounted) {
       setState(() => _downloadProgress.remove(progressKey));
-      ScaffoldMessenger.of(context).showSnackBar(
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.showSnackBar(
         SnackBar(
           content: Text(l.mod_downloadedTo('$subdir/$safeName')),
+          // Flutter 3.50 起带 action 的 SnackBar 默认常驻（persist = action != null），
+          // 必须显式关闭常驻并设置较短时长，避免只能点按钮才能消失。
+          duration: const Duration(seconds: 2),
+          persist: false,
           action: SnackBarAction(
             label: l.mod_openDirectory,
-            onPressed: () => _openFolder(targetDir),
+            onPressed: () => messenger.showSnackBar(
+              SnackBar(
+                content: Text(l.mod_directory(targetDir)),
+                duration: const Duration(seconds: 2),
+              ),
+            ),
           ),
         ),
       );
@@ -247,16 +257,6 @@ class _ModDetailScreenState extends State<ModDetailScreen> {
       } catch (_) {
         // 忽略临时目录清理失败。
       }
-    }
-  }
-
-  Future<void> _openFolder(String dirPath) async {
-    // 简单提示：此处不引入额外的进程打开依赖，只显示路径
-    if (mounted) {
-      final l = AppLocalizations.of(context);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l.mod_directory(dirPath))));
     }
   }
 

@@ -166,16 +166,22 @@ class _HangarDetailScreenState extends State<HangarDetailScreen> {
         );
         if (mounted) {
           setState(() => _downloadProgress.remove(progressKey));
-          ScaffoldMessenger.of(context).showSnackBar(
+          final messenger = ScaffoldMessenger.of(context);
+          messenger.showSnackBar(
             SnackBar(
               content: Text(l.hangar_downloadedTo('plugins/$filename')),
+              // Flutter 3.50 起带 action 的 SnackBar 默认常驻（persist = action != null），
+              // 必须显式关闭常驻并设置较短时长，避免只能点按钮才能消失。
+              duration: const Duration(seconds: 2),
+              persist: false,
               action: SnackBarAction(
                 label: l.hangar_viewPath,
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l.hangar_directory(targetDir))),
-                  );
-                },
+                onPressed: () => messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(l.hangar_directory(targetDir)),
+                    duration: const Duration(seconds: 2),
+                  ),
+                ),
               ),
             ),
           );

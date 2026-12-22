@@ -84,13 +84,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(AppLocalizations.of(context).settings_title),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
-      ),
+      // 不显式设置 leading：桌面宽屏下设置页嵌在主页侧栏右侧，当前路由不可 pop，
+      // 自动返回键不会出现；窄屏以 pushPage 打开时可 pop，自动显示返回键。
+      appBar: AppBar(title: Text(AppLocalizations.of(context).settings_title)),
       body: LayoutBuilder(
         builder: (context, constraints) {
           // 窄窗口下分区列表收窄为图标栏，避免挤压内容区。
