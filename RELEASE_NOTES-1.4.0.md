@@ -328,6 +328,18 @@ the previous version: settings, instances, node credentials and backups are
 kept. Windows users who installed from the Microsoft Store should use the MSIX
 package.
 
+| File | Size | SHA-256 |
+|------|------|---------|
+| irix-1.4.0-windows-x64.exe | 28.5 MB | `b93428c79b6acc3b0b0eb92ec1120f9f0e40ae5476b25d0354e733a8f1815e1d` |
+| irix-1.4.0-windows-x64.msix | 42.6 MB | `e76375628383602222b40552feb49ea846e3268258b6c9ac05713827d3b2dc77` |
+| irix-1.4.0-windows-x64.zip | 39.9 MB | `402ae0bf44cea1b6ebb2df5d3de6870f47a8558e53657684ac29c473c1ba133f` |
+| irix-1.4.0-linux-x64.AppImage | 51.5 MB | `580d0683904d9565e93be12ac9826663c8649bdf2b0c109c92e002a4be44c9ea` |
+| irix-1.4.0-linux-x64.deb | 29.4 MB | `dcffbb59c71f50594332266711c8d5bf4809985e859afd4f09943aff3602cf9f` |
+| irix-1.4.0-linux-x64.rpm | 29.5 MB | `d70b924e5466ffaabd09ea449353536cc3eea1cbbe44f6f745331d4cefe17465` |
+| irix-1.4.0-linux-x64.zip | 40.4 MB | `293024a0bf93fc3310da500b7d0c9059e2ebfd8b6fae74f747e36656475ed90b` |
+| irix-1.4.0-macOS-arm64.dmg | 63.8 MB | `fc79de325399174ae2930b35de7a0f54da3685edf273ab314dfcb967539cb4bc` |
+| irix-1.4.0-macOS-arm64.zip | 134.7 MB | `a89b05b966149c500fe5cc7ef593846c9067347ece32cfbb4cbf968fd6dcb916` |
+
 The `windows-x64.zip` and `linux-x64.zip` archives unpack into a runnable
 directory; the `macOS-arm64.zip` contains `lrix.app`.
 
