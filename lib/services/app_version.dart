@@ -17,13 +17,13 @@
 /// 可用 `--dart-define=IRIX_VERSION=1.4.0` 在构建时覆盖。
 const String kIrixAppVersion = String.fromEnvironment(
   'IRIX_VERSION',
-  defaultValue: '1.3.0',
+  defaultValue: '1.4.0',
 );
 
 /// 构建号（对应 pubspec `version:` 的 `+` 之后部分），仅用于展示。
 const String kIrixAppBuildNumber = String.fromEnvironment(
   'IRIX_BUILD_NUMBER',
-  defaultValue: '1',
+  defaultValue: '2',
 );
 
 /// 展示用版本标签，如 `v1.3.0`。
