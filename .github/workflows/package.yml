@@ -166,8 +166,16 @@ jobs:
       - name: Install Fastforge
         run: dart pub global activate fastforge
 
+      # fastforge 0.6.14 依赖的 flutter_app_packager 0.6.13 起不再给 appimagetool
+      # 传 ARCH 环境变量（0.6.11 还传），appimagetool 会自行扫描 AppDir 猜架构。
+      # 它的扫描不校验 ELF 魔数，直接读任意可执行文件偏移 0x12 的字节当 e_machine；
+      # fastforge 生成的 AppRun 是 #!/bin/bash 脚本，该字节恰好为 0x28(40, EM_ARM)，
+      # 与 AppDir 内 x86_64 ELF(62) 冲突，报 "More than one architectures were found"。
+      # 这里显式注入 ARCH=x86_64，恢复 0.6.11 的行为并跳过该误判。
       - name: Package AppImage
         run: fastforge package --platform linux --targets appimage
+        env:
+          ARCH: x86_64
 
       - name: Package DEB
         run: fastforge package --platform linux --targets deb
