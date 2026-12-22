@@ -109,7 +109,13 @@ fn validate_file_name(file_name: &str) -> ApiResult<()> {
     let mut components = path.components();
     let single =
         matches!(components.next(), Some(Component::Normal(_))) && components.next().is_none();
-    if !single || !file_name.ends_with(".jfr") || file_name.len() > 180 {
+    if !single
+        || !file_name.ends_with(".jfr")
+        || file_name.len() > 180
+        || file_name.contains('/')
+        || file_name.contains('\\')
+        || file_name.contains('\0')
+    {
         return Err(ApiError::new("invalid_arguments", "JFR 记录文件名不合法"));
     }
     Ok(())
@@ -650,8 +656,10 @@ mod tests {
         assert!(validate_file_name("1766326295000-profile.jfr").is_ok());
         assert!(validate_file_name("../secret.jfr").is_err());
         assert!(validate_file_name("a/b.jfr").is_err());
+        assert!(validate_file_name("/tmp/secret.jfr").is_err());
         assert!(validate_file_name("record.txt").is_err());
         assert!(validate_file_name("..").is_err());
+        // 跨平台统一拒绝两种路径分隔符，避免同一文件名在 Windows 上逃逸目录。
         assert!(validate_file_name("a\\b.jfr").is_err());
     }
 
