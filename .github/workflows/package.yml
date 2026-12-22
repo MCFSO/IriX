@@ -180,8 +180,21 @@ jobs:
       - name: Package DEB
         run: fastforge package --platform linux --targets deb
 
+      # rpm 6.0（Ubuntu 26.04 自带 6.0.1）的 %mkbuilddir 会把 %install 的工作目录
+      # 切到 BUILD/<name>-<version>-<release>-build，而 fastforge 0.6.13 的 spec
+      # 模板在 %install 里用相对路径 `cp -r irix/*`（假定 cwd 是 %{_topdir}/BUILD），
+      # 于是报 `cp: cannot stat 'irix/*'`。spec 自身的 %define 覆盖不到这个内建
+      # 构建模板宏（它在 rpm 的全局宏上下文里展开），这里用 PATH 前置的 rpmbuild
+      # 包装脚本在命令行 --define 追加一段前导脚本，把 %install 的 cwd 固定回 BUILD。
       - name: Package RPM
-        run: fastforge package --platform linux --targets rpm
+        run: |
+          mkdir -p "$RUNNER_TEMP/rpm-bin"
+          cat > "$RUNNER_TEMP/rpm-bin/rpmbuild" <<'EOF'
+          #!/bin/sh
+          exec /usr/bin/rpmbuild "$@" --define '___build_pre umask 022; cd %{_topdir}/BUILD'
+          EOF
+          chmod +x "$RUNNER_TEMP/rpm-bin/rpmbuild"
+          PATH="$RUNNER_TEMP/rpm-bin:$PATH" fastforge package --platform linux --targets rpm
 
       # 同 Windows：fastforge 会先 flutter clean 再重建，bundle/lib 里的
       # libxmc_*.so 由 linux/CMakeLists.txt 的安装规则决定（缺库直接构建失败）。
