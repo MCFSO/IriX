@@ -53,14 +53,14 @@ All persistence goes through `DatabaseManager` (singleton, `sqflite_common_ffi`)
 
 ### Rust FFI layer
 
-Thirteen Rust crates compiled as separate `.dll`/`.so`/`.dylib` files (plus two rlib-only support crates: `time_base`, `time_tls`). Dart FFI wrappers in `lib/services/`:
+Fourteen Rust crates compiled as separate `.dll`/`.so`/`.dylib` files (plus two rlib-only support crates: `time_base`, `time_tls`). Dart FFI wrappers in `lib/services/`:
 
 | Crate | Dart wrapper | Purpose |
 |-------|-------------|---------|
 | `backup` | `backup_ffi.dart` → `backup_manager.dart` | Instance backup: full (parallel ZIP) + incremental (rsync hardlink snapshots / SHA-256 + CAS) |
 | `downloader` | `downloader.dart` | HTTP streaming/chunked download with resume |
 | `http_client` | `http_ffi.dart` | General HTTP (GET/POST/PUT/PATCH/DELETE/HEAD) |
-| `file_ops` | `file_ops_ffi.dart` | File scan, move, trash |
+| `file_ops` | `jar_metadata_service.dart` (`scan_jar_meta`) | File scan, move, trash, JAR metadata |
 | `db_client` | `db_client_ffi.dart` | MySQL/MariaDB/PostgreSQL/Redis remote DB |
 | `logger` | `logger_ffi.dart` | Rust-side logging |
 | `vector_store` | `knowledge_ffi.dart` | Milvus vector embeddings store (milvus-sdk-rust) |
@@ -68,8 +68,9 @@ Thirteen Rust crates compiled as separate `.dll`/`.so`/`.dylib` files (plus two 
 | `devlog` | `devlog_ffi.dart` | Developer-mode full log persistence |
 | `plugin_host` | `plugin_ffi.dart` | Native plugin host: C ABI loader, event dispatch, permission checks |
 | `orchestrator` | `orchestrator_ffi.dart` | K8s-style instance orchestration (reconcile, self-heal, autoscale) |
-| `device_auth` | `device_auth_ffi.dart` | Client device binding: ed25519/P-256 signing, HMAC request proofs, DPAPI-protected key |
+| `device_auth` | `device_auth_ffi.dart` | Client device binding: ed25519/P-256 signing, HMAC request proofs, DPAPI-protected key, secret encryption |
 | `time` | `time_ffi.dart` → `time_service.dart` | Unified clock: NTP (rusty_time-core), drift compensation, TSC precision, TLS time provider |
+| `perf_monitor` | `performance_monitor/performance_monitor_ffi.dart` | JVM performance monitor: jcmd/jfr/jstat, JFR aggregation, bytecode diagnostics |
 
 **All HTTP goes through Rust** — `HttpFfiService` for general requests, `Downloader.downloadFile` for large files. Do NOT add `package:http` in Dart. Exception: local loopback servers (OAuth callback, MCP server) use `dart:io HttpServer`.
 

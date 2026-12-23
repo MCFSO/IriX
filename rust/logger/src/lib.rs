@@ -331,6 +331,8 @@ static CHILDREN: Mutex<Option<HashMap<u32, Child>>> = Mutex::new(None);
 
 /// 与 Dart 侧 [ServerProcessManager._parseCommand] 保持一致的命令行解析：
 /// 按空格/Tab 分词，双引号包裹含空格的路径（引号本身不保留）。
+/// 双引号内/外均支持 `\"` 与 `\\` 转义（反斜杠后跟其它字符时按字面保留，
+/// 以兼容 Windows 路径）；未配对的引号按普通字符处理。
 fn parse_command(command: &str) -> Option<(String, Vec<String>)> {
     let trimmed = command.trim();
     if trimmed.is_empty() {
@@ -339,8 +341,19 @@ fn parse_command(command: &str) -> Option<(String, Vec<String>)> {
     let mut tokens: Vec<String> = Vec::new();
     let mut current = String::new();
     let mut in_quotes = false;
-    for ch in trimmed.chars() {
-        if ch == '"' {
+    let mut chars = trimmed.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\\' {
+            match chars.peek().copied() {
+                Some('"') | Some('\\') => {
+                    // 消耗被转义的字符并按字面量写入。
+                    if let Some(escaped) = chars.next() {
+                        current.push(escaped);
+                    }
+                }
+                _ => current.push(ch),
+            }
+        } else if ch == '"' {
             in_quotes = !in_quotes;
         } else if (ch == ' ' || ch == '\t') && !in_quotes {
             if !current.is_empty() {
@@ -358,6 +371,47 @@ fn parse_command(command: &str) -> Option<(String, Vec<String>)> {
     }
     let exe = tokens.remove(0);
     Some((exe, tokens))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_command;
+
+    #[test]
+    fn parse_command_handles_quotes_and_escapes() {
+        let (exe, args) = parse_command(
+            r#""C:\Program Files\Java\bin\java.exe" -Xmx2G -jar "my server.jar" --msg "say \"hi\"" --dir C:\data"#,
+        )
+        .expect("command should parse");
+        assert_eq!(exe, r"C:\Program Files\Java\bin\java.exe");
+        assert_eq!(
+            args.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec![
+                "-Xmx2G",
+                "-jar",
+                "my server.jar",
+                "--msg",
+                "say \"hi\"",
+                "--dir",
+                r"C:\data",
+            ]
+        );
+    }
+
+    #[test]
+    fn parse_command_keeps_windows_backslashes() {
+        let (exe, args) =
+            parse_command(r"C:\Java\bin\java.exe -jar C:\srv\server.jar nogui").unwrap();
+        assert_eq!(exe, r"C:\Java\bin\java.exe");
+        assert_eq!(args, vec![r"-jar", r"C:\srv\server.jar", "nogui"]);
+    }
+
+    #[test]
+    fn parse_command_escaped_backslash_and_empty() {
+        let (_, args) = parse_command(r#"a --path "C:\\temp\\x" --empty """#).unwrap();
+        assert_eq!(args, vec!["--path", r"C:\temp\x", "--empty"]);
+        assert!(parse_command("   ").is_none());
+    }
 }
 
 fn spawn_error(msg: String) -> i64 {

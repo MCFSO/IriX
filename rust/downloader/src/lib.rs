@@ -17,6 +17,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 
 thread_local! {
     static LAST_ERROR: RefCell<Option<CString>> = const { RefCell::new(None) };
@@ -83,8 +84,25 @@ fn set_last_error(msg: impl AsRef<str>) {
     });
 }
 
+/// L-6：捕获 FFI 函数体中的 panic，避免跨 FFI unwind（UB/进程终止）。
+fn ffi_guard(f: impl FnOnce() -> libc::c_int) -> libc::c_int {
+    catch_unwind(AssertUnwindSafe(f)).unwrap_or_else(|_| {
+        set_last_error("Rust 侧 panic，已捕获（L-6）");
+        2
+    })
+}
+
 #[no_mangle]
 pub extern "C" fn download_file(
+    url: *const libc::c_char,
+    target_path: *const libc::c_char,
+    user_agent: *const libc::c_char,
+    progress_cb: DownloadProgressCallback,
+) -> libc::c_int {
+    ffi_guard(|| download_file_impl(url, target_path, user_agent, progress_cb))
+}
+
+fn download_file_impl(
     url: *const libc::c_char,
     target_path: *const libc::c_char,
     user_agent: *const libc::c_char,
@@ -135,7 +153,9 @@ pub extern "C" fn download_file(
 
 #[no_mangle]
 pub extern "C" fn cancel_download() {
-    DOWNLOAD_CANCELLED.store(true, Ordering::SeqCst);
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        DOWNLOAD_CANCELLED.store(true, Ordering::SeqCst);
+    }));
 }
 
 #[no_mangle]
@@ -216,6 +236,18 @@ impl SharedError {
 
 #[no_mangle]
 pub extern "C" fn download_file_multipart(
+    url: *const libc::c_char,
+    target_path: *const libc::c_char,
+    user_agent: *const libc::c_char,
+    threads: libc::c_int,
+    progress_cb: DownloadProgressCallback,
+) -> libc::c_int {
+    ffi_guard(|| {
+        download_file_multipart_impl(url, target_path, user_agent, threads, progress_cb)
+    })
+}
+
+fn download_file_multipart_impl(
     url: *const libc::c_char,
     target_path: *const libc::c_char,
     user_agent: *const libc::c_char,

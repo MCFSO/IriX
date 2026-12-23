@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/nbt_service.dart';
+import '../services/rcon_client.dart';
 
 /// NBT 编辑器主界面。
 ///
@@ -957,19 +958,234 @@ class _VillagerSimpleForm extends StatelessWidget {
   }
 }
 
-// ======================== RCON 面板（阶段 3 占位） ========================
+// ======================== RCON 面板 ========================
 
-class _RconPanel extends StatelessWidget {
+/// 「连服务器」面板：通过 Source RCON 连接运行中的 Minecraft 服务器并下发命令
+/// （如 /data merge、/give 等）。
+class _RconPanel extends StatefulWidget {
   const _RconPanel();
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Text(
-        AppLocalizations.of(context).nbt_rconPlaceholder,
-        textAlign: TextAlign.center,
-      ),
-    ),
-  );
+  State<_RconPanel> createState() => _RconPanelState();
+}
+
+class _RconPanelState extends State<_RconPanel> {
+  final _hostController = TextEditingController(text: '127.0.0.1');
+  final _portController = TextEditingController(text: '25575');
+  final _passwordController = TextEditingController();
+  final _commandController = TextEditingController();
+
+  RconClient? _client;
+  bool _busy = false;
+  final List<({String command, String response, bool error})> _history = [];
+
+  @override
+  void dispose() {
+    _client?.close();
+    _hostController.dispose();
+    _portController.dispose();
+    _passwordController.dispose();
+    _commandController.dispose();
+    super.dispose();
+  }
+
+  void _toast(String msg, {bool error = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), backgroundColor: error ? Colors.red : null),
+    );
+  }
+
+  Future<void> _connect() async {
+    final l = AppLocalizations.of(context);
+    final host = _hostController.text.trim();
+    final port = int.tryParse(_portController.text.trim());
+    if (host.isEmpty || port == null || port < 1 || port > 65535) {
+      _toast(l.nbt_rconInvalidAddress, error: true);
+      return;
+    }
+    setState(() => _busy = true);
+    final client = RconClient(
+      host: host,
+      port: port,
+      password: _passwordController.text,
+    );
+    try {
+      await client.connect();
+      if (!mounted) {
+        await client.close();
+        return;
+      }
+      setState(() {
+        _client = client;
+        _busy = false;
+      });
+      _toast(l.nbt_rconConnected(host, port));
+    } catch (e) {
+      await client.close();
+      _toast(l.nbt_rconConnectFailed('$e'), error: true);
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _disconnect() async {
+    final l = AppLocalizations.of(context);
+    final client = _client;
+    setState(() => _client = null);
+    await client?.close();
+    _toast(l.nbt_rconDisconnected);
+  }
+
+  Future<void> _send() async {
+    final l = AppLocalizations.of(context);
+    final client = _client;
+    final command = _commandController.text.trim();
+    if (client == null || !client.isConnected) {
+      _toast(l.nbt_rconDisconnected, error: true);
+      return;
+    }
+    if (command.isEmpty) {
+      _toast(l.nbt_rconEmptyCommand, error: true);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final response = await client.sendCommand(command);
+      if (!mounted) return;
+      setState(() {
+        _history.insert(0, (
+          command: command,
+          response: response.isEmpty ? l.nbt_rconNoResponse : response,
+          error: false,
+        ));
+        _commandController.clear();
+        _busy = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        if (!client.isConnected) _client = null;
+        _history.insert(0, (
+          command: command,
+          response: '$e',
+          error: true,
+        ));
+        _busy = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final connected = _client?.isConnected ?? false;
+    final port = int.tryParse(_portController.text.trim()) ?? 0;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              flex: 3,
+              child: TextField(
+                controller: _hostController,
+                enabled: !connected,
+                decoration: InputDecoration(labelText: l.nbt_rconHost),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: _portController,
+                enabled: !connected,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: l.nbt_rconPort),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _passwordController,
+          enabled: !connected,
+          obscureText: true,
+          decoration: InputDecoration(labelText: l.nbt_rconPassword),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            FilledButton.icon(
+              onPressed: _busy ? null : (connected ? _disconnect : _connect),
+              icon: Icon(connected ? Icons.link_off : Icons.link),
+              label: Text(
+                connected ? l.nbt_rconDisconnect : l.nbt_rconConnect,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                connected
+                    ? l.nbt_rconConnected(_hostController.text.trim(), port)
+                    : l.nbt_rconDisconnected,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _commandController,
+                enabled: connected,
+                onSubmitted: (_) => _send(),
+                decoration: InputDecoration(
+                  labelText: l.nbt_rconCommandHint,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filled(
+              onPressed: connected && !_busy ? _send : null,
+              icon: const Icon(Icons.send),
+              tooltip: l.nbt_rconSend,
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        if (_history.isEmpty)
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(l.nbt_rconEmpty),
+            ),
+          ),
+        for (final item in _history)
+          Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '> ${item.command}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 6),
+                  SelectableText(
+                    item.response,
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      color: item.error ? Colors.redAccent : null,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }

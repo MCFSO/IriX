@@ -4696,11 +4696,89 @@ abstract class AppLocalizations {
   /// **'当前 SNBT'**
   String get nbt_currentSnbt;
 
-  /// nbt_rconPlaceholder
+  /// nbt_rconHost
   ///
   /// In zh, this message translates to:
-  /// **'连服务器（RCON）面板将在阶段 3 接入：\n在此输入 host/port/password 连接开启了 RCON 的服务器，\n并把当前编辑的 NBT 经 /give、/data merge 等命令下发。'**
-  String get nbt_rconPlaceholder;
+  /// **'主机'**
+  String get nbt_rconHost;
+
+  /// nbt_rconPort
+  ///
+  /// In zh, this message translates to:
+  /// **'端口'**
+  String get nbt_rconPort;
+
+  /// nbt_rconPassword
+  ///
+  /// In zh, this message translates to:
+  /// **'RCON 密码'**
+  String get nbt_rconPassword;
+
+  /// nbt_rconConnect
+  ///
+  /// In zh, this message translates to:
+  /// **'连接'**
+  String get nbt_rconConnect;
+
+  /// nbt_rconDisconnect
+  ///
+  /// In zh, this message translates to:
+  /// **'断开'**
+  String get nbt_rconDisconnect;
+
+  /// No description provided for @nbt_rconConnected.
+  ///
+  /// In zh, this message translates to:
+  /// **'已连接 {host}:{port}'**
+  String nbt_rconConnected(String host, int port);
+
+  /// nbt_rconDisconnected
+  ///
+  /// In zh, this message translates to:
+  /// **'未连接'**
+  String get nbt_rconDisconnected;
+
+  /// nbt_rconCommandHint
+  ///
+  /// In zh, this message translates to:
+  /// **'输入命令（如 /data merge …）'**
+  String get nbt_rconCommandHint;
+
+  /// nbt_rconSend
+  ///
+  /// In zh, this message translates to:
+  /// **'发送'**
+  String get nbt_rconSend;
+
+  /// nbt_rconEmpty
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无命令记录'**
+  String get nbt_rconEmpty;
+
+  /// nbt_rconNoResponse
+  ///
+  /// In zh, this message translates to:
+  /// **'（无返回内容）'**
+  String get nbt_rconNoResponse;
+
+  /// nbt_rconInvalidAddress
+  ///
+  /// In zh, this message translates to:
+  /// **'主机或端口无效'**
+  String get nbt_rconInvalidAddress;
+
+  /// No description provided for @nbt_rconConnectFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接失败：{e}'**
+  String nbt_rconConnectFailed(String e);
+
+  /// nbt_rconEmptyCommand
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入命令'**
+  String get nbt_rconEmptyCommand;
 
   /// nbt_itemId
   ///
@@ -7879,6 +7957,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'加密传输（MySQL/MariaDB/PostgreSQL/Redis，验证服务器证书）'**
   String get dbScreen_sslSubtitle;
+
+  /// dbScreen_sslOffWarning
+  ///
+  /// In zh, this message translates to:
+  /// **'远程地址未启用 SSL：数据库密码与数据将以明文传输，存在被窃听风险。'**
+  String get dbScreen_sslOffWarning;
 
   /// nodes_title
   ///

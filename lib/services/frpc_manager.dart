@@ -246,11 +246,27 @@ class FrpcManager extends ChangeNotifier {
     if (link == null || link.isEmpty) {
       throw Exception('ChmlFrp 不支持当前平台 (${platform.$1}/${platform.$2})');
     }
+    // P1：frpc 可执行文件必须校验官方 sha256（frpc_info.json 的 hash/hash_type）。
+    // 缺少哈希或类型不符时拒绝下载，避免执行来源不可信的二进制。
+    final hashType = (match?['hash_type'] ?? '').toString().toLowerCase();
+    final expectedSha256 = (match?['hash'] ?? '').toString().trim().toLowerCase();
+    if (hashType != 'sha256' ||
+        !RegExp(r'^[0-9a-f]{64}$').hasMatch(expectedSha256)) {
+      throw Exception('ChmlFrp frpc 下载信息缺少有效的 SHA-256 校验值，已中止下载');
+    }
+    if (!link.startsWith('https://')) {
+      throw Exception('ChmlFrp frpc 下载地址不是 HTTPS，已中止下载');
+    }
     if (frpcDir.existsSync()) {
       frpcDir.deleteSync(recursive: true);
     }
     frpcDir.createSync(recursive: true);
-    await downloader.downloadFile(link, exe.path, (_) {});
+    await downloader.downloadFile(
+      link,
+      exe.path,
+      (_) {},
+      sha256: expectedSha256,
+    );
     if (!Platform.isWindows) {
       await Process.run('chmod', ['+x', exe.path]);
     }
@@ -259,18 +275,48 @@ class FrpcManager extends ChangeNotifier {
   /// SakuraFrp 官方 frpc 下载目录。
   static const _sakuraFrpcBase = 'https://nya.globalslb.net/natfrp/client/frpc';
 
-  /// 下载 SakuraFrp 官方 frpc（0.51.0-sakura 系列，直接下载可执行文件）。
+  /// 固定的 SakuraFrp frpc 版本（P1：不再动态追随目录页最新版——未知版本
+  /// 没有内置哈希无法校验；升级时同步更新版本号与下方哈希白名单）。
+  static const String _sakuraPinnedVersion = '0.51.0-sakura-15.1';
+
+  /// SakuraFrp 0.51.0-sakura-15.1 各平台 frpc 的官方 SHA-256。
+  static const Map<String, String> _sakuraSha256 = {
+    'frpc_windows_amd64.exe':
+        '64234a5178af28df1a91d416d5cd26012447eb74d0856d06febfb1c8606b0b5f',
+    'frpc_windows_386.exe':
+        '5b683ac92527e9a084a0351559fcfea2fe7d52e8fc8d9a09906537d6bb820e4a',
+    'frpc_windows_arm64.exe':
+        'b98a881477f203c968e24935a28f54b5871ddf6139ceb548f9231f36feb5976a',
+    'frpc_linux_amd64':
+        'f4d07fca61c9a048e17cb171597f49171ce55b1a8bc2e0ab4e2b4d86c444f402',
+    'frpc_linux_386':
+        'd40d020bdcd4f975acee5494b238a426a38db425097f09930744ef3e97a52a40',
+    'frpc_linux_arm64':
+        '1d93ec62b4fc46af3fc082b3f794bf09b5e1cbb41524ee5adb967b64236d9de0',
+    'frpc_linux_armv7':
+        '7d94e57cd339dd244bbdf12ca9236c213c676bef2ffa8a22632874da5bec3193',
+    'frpc_darwin_amd64':
+        '8c517c0c35435fbfddb88d25404fda72911a33b282a828cec8fb249aed02f650',
+    'frpc_darwin_arm64':
+        '42b34d535031b77995df97752e07bf00fc68d701ba6cb20adb62c2ceb4794cfb',
+  };
+
+  /// 下载 SakuraFrp 官方 frpc（0.51.0-sakura 系列，固定版本 + SHA-256 校验）。
   Future<void> _downloadSakuraFrpc(Directory frpcDir, File exe) async {
-    final version = await _latestSakuraVersion();
     final fileName = _sakuraFileName();
+    final expectedSha256 = _sakuraSha256[fileName];
+    if (expectedSha256 == null) {
+      throw Exception('SakuraFrp 当前平台没有可用的哈希校验值: $fileName');
+    }
     if (frpcDir.existsSync()) {
       frpcDir.deleteSync(recursive: true);
     }
     frpcDir.createSync(recursive: true);
     await Downloader().downloadFile(
-      '$_sakuraFrpcBase/$version/$fileName',
+      '$_sakuraFrpcBase/$_sakuraPinnedVersion/$fileName',
       exe.path,
       (_) {},
+      sha256: expectedSha256,
     );
     if (!Platform.isWindows) {
       await Process.run('chmod', ['+x', exe.path]);
@@ -289,36 +335,6 @@ class FrpcManager extends ChangeNotifier {
       'macos' => 'frpc_darwin_$arch',
       final os => throw Exception('不支持的平台: $os'),
     };
-  }
-
-  /// 从索引页解析最新 SakuraFrp frpc 版本目录（如 0.51.0-sakura-14）。
-  Future<String> _latestSakuraVersion() async {
-    final res = await HttpFfiService.instance.get(
-      '$_sakuraFrpcBase/',
-      timeout: const Duration(seconds: 30),
-    );
-    if (res.statusCode != 200) {
-      throw Exception('获取 SakuraFrp frpc 版本失败 HTTP ${res.statusCode}');
-    }
-    final html = utf8.decode(res.bodyBytes);
-    final versions = <List<int>>[];
-    final re = RegExp(r'href="(\d+\.\d+\.\d+-sakura-[\d.]+)/"');
-    for (final m in re.allMatches(html)) {
-      versions.add([
-        for (final s in m.group(1)!.split(RegExp(r'[\-.]')))
-          int.tryParse(s) ?? 0,
-      ]);
-    }
-    if (versions.isEmpty) throw Exception('未找到 SakuraFrp frpc 版本');
-    versions.sort((a, b) {
-      final len = a.length < b.length ? a.length : b.length;
-      for (var i = 0; i < len; i++) {
-        if (a[i] != b[i]) return a[i].compareTo(b[i]);
-      }
-      return a.length.compareTo(b.length);
-    });
-    final latest = versions.last;
-    return '${latest[0]}.${latest[1]}.${latest[2]}-sakura-${latest.sublist(3).join('.')}';
   }
 
   /// ChmlFrp frpc_info.json 中的 (os, arch) 组合。
@@ -497,6 +513,10 @@ class FrpcManager extends ChangeNotifier {
   }
 
   /// OpenFrp 简易启动：frpc -u token -p proxyId。
+  ///
+  /// M-6 限制说明：OpenFrp 官方 frpc 的远程配置模式只接受 `-u <token>`，
+  /// 且未提供环境变量/配置文件等价入口（官方文档亦提示 -u 会出现在进程
+  /// 参数中）；token 因此仍无法完全从命令行移除。应用自身不记录该参数。
   Future<void> startOpenFrp(String token, String proxyId) =>
       _spawn('ofrp-$proxyId', 'openfrp', (path) async {
         return Process.start(path, [
@@ -508,12 +528,20 @@ class FrpcManager extends ChangeNotifier {
       });
 
   /// SakuraFrp 官方启动：frpc -f <访问密钥>:<隧道ID>。
+  ///
+  /// M-6：改用官方支持的环境变量 `NATFRP_TOKEN` / `NATFRP_TARGET`
+  /// （v0.39.1-sakura-1.1+，等价于 -f），避免访问密钥出现在进程命令行。
   Future<void> startSakuraFrp(String token, String tunnelId) =>
       _spawn('sakurafrp-$tunnelId', 'sakurafrp', (path) async {
-        return Process.start(path, [
-          '-f',
-          '$token:$tunnelId',
-        ], workingDirectory: p.dirname(path));
+        return Process.start(
+          path,
+          const [],
+          workingDirectory: p.dirname(path),
+          environment: {
+            'NATFRP_TOKEN': token,
+            'NATFRP_TARGET': tunnelId,
+          },
+        );
       });
 
   /// 通用配置启动：写入配置文件后以 frpc -c 运行。
@@ -533,6 +561,14 @@ class FrpcManager extends ChangeNotifier {
     final ext = flavor == 'chmlfrp' ? 'ini' : 'toml';
     final configFile = File(p.join(configDir.path, '$key.$ext'));
     await configFile.writeAsString(configContent);
+    // 配置文件中可能含 FRP token，非 Windows 平台收紧为仅当前用户可读写。
+    if (!Platform.isWindows) {
+      try {
+        await Process.run('chmod', ['600', configFile.path]);
+      } catch (_) {
+        // 权限收紧失败不阻断启动。
+      }
+    }
     // OpenFrp 官方 frpc 移除了 -c 短参数（直接退出），必须用 --config；
     // 标准版与 ChmlFrp 版均支持 -c。
     final flag = (flavor == 'chmlfrp' || flavor == 'standard')

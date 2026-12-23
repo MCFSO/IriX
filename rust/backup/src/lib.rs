@@ -191,9 +191,21 @@ pub(crate) struct ZipStats {
     pub(crate) bytes_total: u64,
 }
 
+/// 单个条目的压缩结果临时文件（Drop 时自动删除，异常/取消路径也生效）。
+struct TempCompressed {
+    path: std::path::PathBuf,
+}
+
+impl Drop for TempCompressed {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.path);
+    }
+}
+
 struct Entry {
     name: String,
-    compressed: Vec<u8>,
+    compressed: TempCompressed,
+    compressed_size: u64,
     uncompressed_size: u64,
     crc32: u32,
     dos_time: u16,
@@ -296,7 +308,12 @@ fn do_backup_inner(
     let mut central_dir: Vec<u8> = Vec::with_capacity(to_compress.len() * 80);
     let mut offset: u64 = 0;
 
-    // 3. 并行压缩
+    // 3. 并行压缩（L-8：逐文件流式压缩到临时文件，不再把整个文件读入内存）
+    let tmp_dir = dst_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .map(|p| p.to_path_buf())
+        .unwrap_or_else(|| std::path::PathBuf::from("."));
     let entries: Vec<Entry> = to_compress
         .par_iter()
         .map(|fc| -> io::Result<Entry> {
@@ -308,27 +325,72 @@ fn do_backup_inner(
             let rel_path = strip_prefix_fast(path, &src_canonical);
             let name = path_to_zip_name(&rel_path);
 
-            let mut file = File::open(path)?;
-            let mut data = Vec::with_capacity(fc.size as usize);
-            file.read_to_end(&mut data)?;
-            let real_size = data.len() as u64;
+            let mut reader = File::open(path)?;
+            let tmp_path = tmp_dir.join(format!(
+                ".xmc-backup-{}-{}.tmp",
+                std::process::id(),
+                next_temp_id()
+            ));
+            let out_file = File::create(&tmp_path)?;
+            // 守卫先创建：后续任何错误/取消/panic unwind 都会删除半成品临时文件。
+            let compressed = TempCompressed { path: tmp_path };
+            let mut encoder = DeflateEncoder::new(
+                io::BufWriter::with_capacity(64 * 1024, out_file),
+                Compression::new(compression_level),
+            );
 
+            let mut hasher = Hasher::new();
+            let mut buf = vec![0u8; 256 * 1024];
+            let mut real_size: u64 = 0;
+            let mut reported: u64 = 0;
+            const REPORT_STEP: u64 = 4 * 1024 * 1024;
+            loop {
+                if cancel_requested() {
+                    return Err(progress::cancelled_error());
+                }
+                let n = reader.read(&mut buf)?;
+                if n == 0 {
+                    break;
+                }
+                hasher.update(&buf[..n]);
+                encoder.write_all(&buf[..n])?;
+                real_size += n as u64;
+                if real_size - reported >= REPORT_STEP {
+                    let delta = real_size - reported;
+                    reported = real_size;
+                    let new_processed =
+                        processed_bytes.fetch_add(delta, Ordering::Relaxed) + delta;
+                    if let Some(cb) = progress_cb {
+                        cb(
+                            new_processed.min(total_bytes.load(Ordering::Relaxed)),
+                            total_bytes.load(Ordering::Relaxed),
+                        );
+                    }
+                }
+            }
+            let mut writer = encoder.finish()?;
+            writer.flush()?;
+            let out_file = writer
+                .into_inner()
+                .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+            let compressed_size = out_file.metadata()?.len();
+            drop(out_file);
+
+            let crc32 = hasher.finalize();
             if real_size > fc.size {
                 total_bytes.fetch_add(real_size - fc.size, Ordering::Relaxed);
             }
-
-            let crc32 = {
-                let mut hasher = Hasher::new();
-                hasher.update(&data);
-                hasher.finalize()
-            };
-
-            let mut encoder = DeflateEncoder::new(
-                Vec::with_capacity(data.len() / 2),
-                Compression::new(compression_level),
-            );
-            encoder.write_all(&data)?;
-            let compressed = encoder.finish()?;
+            let delta = real_size - reported;
+            if delta > 0 {
+                let new_processed =
+                    processed_bytes.fetch_add(delta, Ordering::Relaxed) + delta;
+                if let Some(cb) = progress_cb {
+                    cb(
+                        new_processed.min(total_bytes.load(Ordering::Relaxed)),
+                        total_bytes.load(Ordering::Relaxed),
+                    );
+                }
+            }
 
             let (dos_time, dos_date) = fc
                 .modified
@@ -336,17 +398,10 @@ fn do_backup_inner(
                 .map(|d| epoch_to_dos(d.as_secs()))
                 .unwrap_or((0, 0x0021));
 
-            let new_processed = processed_bytes.fetch_add(real_size, Ordering::Relaxed) + real_size;
-            if let Some(cb) = progress_cb {
-                cb(
-                    new_processed.min(total_bytes.load(Ordering::Relaxed)),
-                    total_bytes.load(Ordering::Relaxed),
-                );
-            }
-
             Ok(Entry {
                 name,
                 compressed,
+                compressed_size,
                 uncompressed_size: real_size,
                 crc32,
                 dos_time,
@@ -444,7 +499,7 @@ fn write_entry(
     central_dir: &mut Vec<u8>,
 ) -> io::Result<()> {
     let lfh_offset = *offset;
-    let comp_size = entry.compressed.len() as u64;
+    let comp_size = entry.compressed_size;
     let uncomp_size = entry.uncompressed_size;
     let needs_entry_zip64 = comp_size > 0xFFFFFFFF || uncomp_size > 0xFFFFFFFF;
 
@@ -489,8 +544,19 @@ fn write_entry(
 
     *offset += 30 + entry.name.len() as u64 + lfh_extra_len as u64;
 
-    writer.write_all(&entry.compressed)?;
-    *offset += entry.compressed.len() as u64;
+    // 流式拷贝压缩后的临时文件（内存占用恒定为缓冲区大小）。
+    let mut compressed_file = File::open(&entry.compressed.path)?;
+    let copied = io::copy(&mut compressed_file, writer)?;
+    if copied != comp_size {
+        return Err(io::Error::new(
+            io::ErrorKind::Other,
+            format!(
+                "临时压缩文件大小不一致（{} != {comp_size}）",
+                copied
+            ),
+        ));
+    }
+    *offset += comp_size;
 
     // 中央目录头 ZIP64 extra（最多 4 + 16 + 8 = 28 字节，栈分配）
     let needs_cd_offset_zip64 = lfh_offset > 0xFFFFFFFF;

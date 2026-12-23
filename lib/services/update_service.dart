@@ -646,7 +646,9 @@ class UpdateService {
     }
     try {
       // 用 ShellExecute 语义启动，弹出 UAC 提权确认。
-      final quotedArgs = args.map((a) => "'$a'").join(',');
+      // PowerShell 单引号字符串内需把 ' 翻倍转义（否则参数含单引号会截断/注入）。
+      String psQuote(String value) => "'${value.replaceAll("'", "''")}'";
+      final quotedArgs = args.map(psQuote).join(',');
       await Process.start(
         'powershell',
         [
@@ -655,7 +657,7 @@ class UpdateService {
           '-ExecutionPolicy',
           'Bypass',
           '-Command',
-          "Start-Process -FilePath '${path.replaceAll("'", "''")}' "
+          "Start-Process -FilePath ${psQuote(path)} "
               "-ArgumentList $quotedArgs -Verb RunAs",
         ],
         mode: ProcessStartMode.detached,

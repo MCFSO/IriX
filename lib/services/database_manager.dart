@@ -6,6 +6,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'secret_storage.dart';
+
 int _firstIntValue(List<Map<String, dynamic>> rows) {
   if (rows.isEmpty) return 0;
   return (rows.first.values.first as int?) ?? 0;
@@ -38,6 +40,8 @@ class DatabaseManager {
       baseDir = dir.path;
     }
     _dataDir = baseDir;
+    // 敏感凭据加密的主密钥紧跟数据目录（与 AppPaths.deviceKeysDir 一致）。
+    SecretStorage.configure(baseDir);
     final path = dbPath ?? p.join(baseDir, _dbName);
 
     _db = await databaseFactoryFfi.openDatabase(
@@ -53,6 +57,133 @@ class DatabaseManager {
     );
 
     await migrateFromJsonIfNeeded();
+    // M-3：把旧版本遗留的明文凭据一次性迁移为密文（幂等）。
+    await _migratePlaintextSecrets(_db!);
+  }
+
+  /// settings 表中含敏感凭据的 key（透明加解密）。
+  static const Set<String> _secretSettingKeys = {
+    'ai_models',
+    'ai_api_key',
+    'kb_milvus_config',
+    'chmlfrp_access_token',
+    'chmlfrp_refresh_token',
+    'frp_custom_token',
+    'hayfrp_token',
+    'ofrp_user_token',
+    'ofrp_auth',
+    'sakurafrp_token',
+  };
+
+  static bool _isSecretSettingKey(String key) =>
+      _secretSettingKeys.contains(key);
+
+  /// 启动时把 SQLite 中仍为明文的敏感字段改写为 `enc:v1:` 密文。
+  ///
+  /// 加密模块不可用（缺少动态库）时 [SecretStorage.encrypt] 原样返回，
+  /// 此处不会改动任何数据，读取路径仍兼容旧明文。
+  Future<void> _migratePlaintextSecrets(Database db) async {
+    try {
+      for (final key in _secretSettingKeys) {
+        final rows = await db.query(
+          'settings',
+          columns: ['value'],
+          where: 'key = ?',
+          whereArgs: [key],
+        );
+        if (rows.isEmpty) continue;
+        final raw = rows.first['value'] as String?;
+        if (raw == null || raw.isEmpty || SecretStorage.isEncrypted(raw)) {
+          continue;
+        }
+        final enc = await SecretStorage.encrypt(raw);
+        if (enc != raw) {
+          await db.update(
+            'settings',
+            {'value': enc},
+            where: 'key = ?',
+            whereArgs: [key],
+          );
+        }
+      }
+
+      final conns = await db.query('db_connections', columns: [
+        'id',
+        'password',
+      ]);
+      for (final row in conns) {
+        final pwd = row['password'] as String?;
+        if (pwd == null || pwd.isEmpty || SecretStorage.isEncrypted(pwd)) {
+          continue;
+        }
+        final enc = await SecretStorage.encrypt(pwd);
+        if (enc != pwd) {
+          await db.update(
+            'db_connections',
+            {'password': enc},
+            where: 'id = ?',
+            whereArgs: [row['id']],
+          );
+        }
+      }
+
+      const nodeSecretFields = ['api_key', 'account_password'];
+      final nodes = await db.query('nodes', columns: [
+        'id',
+        ...nodeSecretFields,
+      ]);
+      for (final row in nodes) {
+        final updates = <String, dynamic>{};
+        for (final col in nodeSecretFields) {
+          final v = row[col] as String?;
+          if (v == null || v.isEmpty || SecretStorage.isEncrypted(v)) {
+            continue;
+          }
+          final enc = await SecretStorage.encrypt(v);
+          if (enc != v) updates[col] = enc;
+        }
+        if (updates.isNotEmpty) {
+          await db.update(
+            'nodes',
+            updates,
+            where: 'id = ?',
+            whereArgs: [row['id']],
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('Failed to migrate plaintext secrets: $e');
+    }
+  }
+
+  /// 读取行中的敏感字段前解密（非密文原样返回，兼容旧数据）。
+  Future<Map<String, dynamic>> _decryptSecretFields(
+    Map<String, dynamic> row,
+    List<String> fields,
+  ) async {
+    final out = Map<String, dynamic>.from(row);
+    for (final f in fields) {
+      final v = out[f];
+      if (v is String && SecretStorage.isEncrypted(v)) {
+        out[f] = await SecretStorage.decrypt(v);
+      }
+    }
+    return out;
+  }
+
+  /// 写入行中的敏感字段前加密。
+  static Future<Map<String, dynamic>> _encryptSecretFields(
+    Map<String, dynamic> row,
+    List<String> fields,
+  ) async {
+    final out = Map<String, dynamic>.from(row);
+    for (final f in fields) {
+      final v = out[f];
+      if (v is String && v.isNotEmpty) {
+        out[f] = await SecretStorage.encrypt(v);
+      }
+    }
+    return out;
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -108,7 +239,7 @@ class DatabaseManager {
         username TEXT,
         password TEXT,
         database_name TEXT,
-        use_ssl INTEGER NOT NULL DEFAULT 0,
+        use_ssl INTEGER NOT NULL DEFAULT 1,
         created_at TEXT NOT NULL
       )
     ''');
@@ -184,7 +315,7 @@ class DatabaseManager {
       final hasSsl = cols.any((c) => c['name'] == 'use_ssl');
       if (!hasSsl) {
         await db.execute(
-          'ALTER TABLE db_connections ADD COLUMN use_ssl INTEGER NOT NULL DEFAULT 0',
+          'ALTER TABLE db_connections ADD COLUMN use_ssl INTEGER NOT NULL DEFAULT 1',
         );
       }
     }
@@ -440,7 +571,12 @@ class DatabaseManager {
   Future<List<Map<String, dynamic>>> getAllDbConnections() async {
     try {
       final db = await _database;
-      return await db.query('db_connections');
+      final rows = await db.query('db_connections');
+      final out = <Map<String, dynamic>>[];
+      for (final row in rows) {
+        out.add(await _decryptSecretFields(row, const ['password']));
+      }
+      return out;
     } catch (e) {
       debugPrint('Failed to get all db connections: $e');
       return [];
@@ -456,7 +592,7 @@ class DatabaseManager {
         whereArgs: [id],
       );
       if (rows.isEmpty) return null;
-      return rows.first;
+      return await _decryptSecretFields(rows.first, const ['password']);
     } catch (e) {
       debugPrint('Failed to get db connection $id: $e');
       return null;
@@ -466,9 +602,10 @@ class DatabaseManager {
   Future<void> insertDbConnection(Map<String, dynamic> conn) async {
     try {
       final db = await _database;
+      final data = await _encryptSecretFields(conn, const ['password']);
       await db.insert(
         'db_connections',
-        conn,
+        data,
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
     } catch (e) {
@@ -479,7 +616,8 @@ class DatabaseManager {
   Future<void> updateDbConnection(String id, Map<String, dynamic> data) async {
     try {
       final db = await _database;
-      await db.update('db_connections', data, where: 'id = ?', whereArgs: [id]);
+      final row = await _encryptSecretFields(data, const ['password']);
+      await db.update('db_connections', row, where: 'id = ?', whereArgs: [id]);
     } catch (e) {
       debugPrint('Failed to update db connection $id: $e');
     }
@@ -499,7 +637,17 @@ class DatabaseManager {
   Future<List<Map<String, dynamic>>> getAllNodes() async {
     try {
       final db = await _database;
-      return await db.query('nodes', orderBy: 'created_at ASC');
+      final rows = await db.query('nodes', orderBy: 'created_at ASC');
+      final out = <Map<String, dynamic>>[];
+      for (final row in rows) {
+        out.add(
+          await _decryptSecretFields(row, const [
+            'api_key',
+            'account_password',
+          ]),
+        );
+      }
+      return out;
     } catch (e) {
       debugPrint('Failed to get all nodes: $e');
       return [];
@@ -509,9 +657,13 @@ class DatabaseManager {
   Future<void> insertNode(Map<String, dynamic> node) async {
     try {
       final db = await _database;
+      final data = await _encryptSecretFields(node, const [
+        'api_key',
+        'account_password',
+      ]);
       await db.insert(
         'nodes',
-        node,
+        data,
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
     } catch (e) {
@@ -522,7 +674,11 @@ class DatabaseManager {
   Future<void> updateNode(String id, Map<String, dynamic> data) async {
     try {
       final db = await _database;
-      await db.update('nodes', data, where: 'id = ?', whereArgs: [id]);
+      final row = await _encryptSecretFields(data, const [
+        'api_key',
+        'account_password',
+      ]);
+      await db.update('nodes', row, where: 'id = ?', whereArgs: [id]);
     } catch (e) {
       debugPrint('Failed to update node $id: $e');
     }
@@ -653,7 +809,14 @@ class DatabaseManager {
         whereArgs: [key],
       );
       if (rows.isEmpty) return null;
-      return rows.first['value'] as String?;
+      final raw = rows.first['value'] as String?;
+      if (raw == null) return null;
+      if (_isSecretSettingKey(key) && raw.isNotEmpty) {
+        return SecretStorage.isEncrypted(raw)
+            ? await SecretStorage.decrypt(raw)
+            : raw;
+      }
+      return raw;
     } catch (e) {
       debugPrint('Failed to get setting $key: $e');
       return null;
@@ -663,9 +826,12 @@ class DatabaseManager {
   Future<void> setSetting(String key, String value) async {
     try {
       final db = await _database;
+      final stored = _isSecretSettingKey(key) && value.isNotEmpty
+          ? await SecretStorage.encrypt(value)
+          : value;
       await db.insert('settings', {
         'key': key,
-        'value': value,
+        'value': stored,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
     } catch (e) {
       debugPrint('Failed to set setting $key: $e');
@@ -700,10 +866,18 @@ class DatabaseManager {
         where: 'key LIKE ?',
         whereArgs: ['$prefix%'],
       );
-      return {
-        for (final row in rows)
-          (row['key'] as String): (row['value'] as String),
-      };
+      final out = <String, String>{};
+      for (final row in rows) {
+        final key = row['key'] as String;
+        var value = row['value'] as String;
+        if (_isSecretSettingKey(key) &&
+            value.isNotEmpty &&
+            SecretStorage.isEncrypted(value)) {
+          value = await SecretStorage.decrypt(value);
+        }
+        out[key] = value;
+      }
+      return out;
     } catch (e) {
       debugPrint('Failed to query settings with prefix $prefix: $e');
       return {};

@@ -151,7 +151,9 @@ class ServerProcessManager {
   ///
   /// 支持双引号包裹含空格的路径，例如：
   /// `"C:\Program Files\Java\bin\java.exe" -Xmx2G -jar server.jar nogui`
-  /// 会被正确拆分为 4 个 token。未配对的引号按普通字符处理。
+  /// 会被正确拆分为 token。引号内/外均支持 `\"` 与 `\\` 转义；反斜杠后跟
+  /// 其它字符时按字面保留（兼容 Windows 路径）；未配对的引号按普通字符处理。
+  /// 解析规则与 Rust `logger::parse_command` 保持一致。
   List<String> _parseCommand(String command) {
     final trimmed = command.trim();
     if (trimmed.isEmpty) {
@@ -164,7 +166,15 @@ class ServerProcessManager {
 
     for (var i = 0; i < trimmed.length; i++) {
       final char = trimmed[i];
-      if (char == '"') {
+      if (char == '\\' && i + 1 < trimmed.length) {
+        final next = trimmed[i + 1];
+        if (next == '"' || next == '\\') {
+          current.write(next);
+          i++;
+          continue;
+        }
+        current.write(char);
+      } else if (char == '"') {
         inQuotes = !inQuotes;
       } else if ((char == ' ' || char == '\t') && !inQuotes) {
         if (current.isNotEmpty) {

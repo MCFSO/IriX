@@ -316,6 +316,9 @@ file_ops 其余 FFI 入口与 downloader 入口未逐一包裹（panic 面低，
 
 ### 9.3 确认未修复项（与第 8 节"⏳ 待做"一致，无变化）
 
+> 以下为 2026-08-18 二次评审当时的状态；M-3 / M-5 / M-6 / L-2 / L-6 / L-8 已于
+> 2026-12-22 完成修复，详见第 10 节。
+
 | 编号 | 二次评审确认 |
 |---|---|
 | M-3 | 仍明文。`ai_settings.dart`/`database_manager.dart`/`node_store.dart` 仍 `setSetting` 明文写 SQLite，无 secure storage/加密。 |
@@ -335,4 +338,37 @@ file_ops 其余 FFI 入口与 downloader 入口未逐一包裹（panic 面低，
 
 ---
 
-*本报告基于 2026-08-17 的代码快照（main @ cafea12 + 工作区未提交改动）。Mimosa 扫描产物已密封，可通过上述 scan ID 与 seal 复核。修复状态章节随 2026-08-17 的修复提交更新；第 9 节为 2026-08-18 针对提交 `fa5a8b3` 的二次评审。*
+## 10. 2026-12-22 补充修复（本轮）
+
+> 针对二次评审遗留项与后续复核发现的问题，本轮完成了以下修复（`flutter analyze`
+> 零问题；Rust 单元测试与重新编译的 FFI 动态库已验证）。
+
+### 10.1 对旧结论的更正
+
+- 第 8 节 H-1 中「frpc 归档经 GitHub Release API digest 校验」仅覆盖 fatedier 标准
+  通道；ChmlFrp（`cf-v1.uapis.cn` 的 `frpc_info.json`）与 SakuraFrp
+  （`nya.globalslb.net`）两条第三方 frpc 下载路径当时并未校验哈希，
+  "全部可执行下载已加完整性校验"的表述属过度声明。本轮已补齐（见 10.2），
+  并在此更正历史结论。
+- `AGENTS.md` / `CLAUDE.md` 的 crate 与 FFI DLL 清单此前遗漏 `perf_monitor`，已同步补齐。
+
+### 10.2 本轮修复清单
+
+| 编号 | 修复内容 | 状态 |
+|---|---|---|
+| P1（H-1/H-2 残留） | **ChmlFrp** frpc：解析 `frpc_info.json` 的 `hash` / `hash_type=sha256`，强制 64 位 hex 且下载链接必须 HTTPS，交给 `Downloader.downloadFile(sha256:)` 校验，缺失即拒绝下载。**SakuraFrp** frpc：固定版本 `0.51.0-sakura-15.1`，内置 9 个平台二进制的官方 SHA-256 白名单并强制校验；不再动态追随目录页最新版 | ✅ |
+| M-3 | `device_auth` 新增 FFI ops `secret_encrypt` / `secret_decrypt`（AES-256-GCM，主密钥在 Windows 经 DPAPI 封装、其他平台 0600 文件）+ Dart `SecretStorage`；`DatabaseManager` 对 `settings` 敏感键（`ai_models`、`ai_api_key`、`kb_milvus_config`、`chmlfrp_access_token`、`chmlfrp_refresh_token`、`frp_custom_token`、`hayfrp_token`、`ofrp_user_token`、`ofrp_auth`、`sakurafrp_token`）、`db_connections.password`、`nodes.api_key` / `nodes.account_password` 透明加解密，并在启动时把旧明文一次性迁移为密文 | ✅ |
+| M-5 | Rust `ConnInfo.ssl` 改为 `Option<bool>`：缺省时非回环主机默认启用 TLS、回环地址豁免；新连接默认开启 SSL；远程地址关闭 SSL 时对话框显示明文告警 | ✅ |
+| M-6 | SakuraFrp 改用官方支持的环境变量 `NATFRP_TOKEN` / `NATFRP_TARGET` 启动（替代 `-f <token>:<id>` 命令行参数）；`startWithConfig` 生成的配置文件在非 Windows 上收紧为 0600。OpenFrp 官方 frpc 的远程配置模式仅支持 `-u/-p`，无环境变量等价入口，保留该限制并记录 | ✅（OpenFrp 部分缓解） |
+| L-2 | `file_ops` 所有路径入口统一校验绝对路径 + 禁止 `..` 组件；`delete_to_trash` 校验路径位于 root 内；回收站条目 id 校验并补 `auto_clean_trash` 的元数据校验；`scan_jar_meta` 同步校验 | ✅ |
+| L-6 | `file_ops` 全部导出入口与 `downloader` 两个下载入口均包 `catch_unwind` | ✅ |
+| L-8 | 全量备份改为逐文件流式压缩到临时文件（RAII 守卫在 Drop 时清理），再串行流式拷贝进 ZIP；峰值内存与单文件大小解耦 | ✅ |
+| P3 | Rust `logger::parse_command` 与 Dart `ServerProcessManager._parseCommand` 支持 `\"` / `\\` 转义并保持两端一致；`update_service` 的 PowerShell `ArgumentList` 参数补单引号翻倍转义 | ✅ |
+| 无效文件 / 占位 | 删除零引用死文件 `lib/services/file_ops_ffi.dart`（含错误符号 `cancel_operation`，Rust 实际导出 `cancel_file_op`）与 `lib/screens/text_editor_dialog.dart`；NBT 编辑器 RCON 面板由占位文案改为真实 Source RCON 客户端（`lib/services/rcon_client.dart` + 连接/发送命令/历史记录 UI）；同步 `AGENTS.md` / `CLAUDE.md` / `docs/irix-node-local-parity.md` 并重新生成 `docs/architecture.md` | ✅ |
+
+> 注：`file_ops` 的现有 Dart 调用方只有 `jar_metadata_service.dart` 的 `scan_jar_meta`；
+> `file_ops_ffi.dart` 删除后其余文件操作导出暂无 Dart 调用方，本次仍在 Rust 侧完成路径校验与 `catch_unwind` 加固。
+
+---
+
+*本报告基于 2026-08-17 的代码快照（main @ cafea12 + 工作区未提交改动）。Mimosa 扫描产物已密封，可通过上述 scan ID 与 seal 复核。修复状态章节随 2026-08-17 的修复提交更新；第 9 节为 2026-08-18 针对提交 `fa5a8b3` 的二次评审；第 10 节为 2026-12-22 的补充修复记录。*

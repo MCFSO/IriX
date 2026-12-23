@@ -105,6 +105,7 @@ flowchart TB
     svc_process_registry["process_registry"]
     svc_remote_db_service["remote_db_service"]
     svc_sakurafrp_provider["sakurafrp_provider"]
+    svc_secret_storage["secret_storage"]
     svc_server_process["server_process"]
     svc_system_memory["system_memory"]
     svc_terracotta["terracotta<br/>3 个服务"]
@@ -146,7 +147,7 @@ flowchart TB
     ext_nya_globalslb_net["nya.globalslb.net"]
     ext_update_mcfso_org["update.mcfso.org"]
   end
-  l10n["AppLocalizations<br/>en / zh · 1858 keys<br/>（gen-l10n 生成）"]
+  l10n["AppLocalizations<br/>en / zh · 1872 keys<br/>（gen-l10n 生成）"]
   svc_adb_bridge -->|stdin/stdout| proc_child
   svc_ai -->|FFI| rust2_http_client
   svc_ai -->|SQL| store_sqlite
@@ -212,6 +213,7 @@ flowchart TB
   svc_sakurafrp_provider -->|FFI| rust2_http_client
   svc_sakurafrp_provider -->|HTTPS| ext_api_natfrp_com
   svc_sakurafrp_provider -->|SQL| store_sqlite
+  svc_secret_storage -->|FFI| rust2_device_auth
   svc_server_process -->|FFI| rust2_logger
   svc_server_process -->|stdin/stdout| proc_child
   svc_system_memory -->|stdin/stdout| proc_child
@@ -266,10 +268,10 @@ flowchart TB
 | --- | --- | --- | --- |
 | xmc_backup | 动态库 `xmc_backup` | `backup_ffi.dart` | `backup_manager` |
 | xmc_db_client | 动态库 `xmc_db_client` | `db_client_ffi.dart` | `remote_db_service` |
-| xmc_device_auth | 动态库 `xmc_device_auth` | `device_auth_ffi.dart` | `device_auth` |
+| xmc_device_auth | 动态库 `xmc_device_auth` | `device_auth_ffi.dart` | `device_auth`、`secret_storage` |
 | xmc_devlog | 动态库 `xmc_devlog` | `devlog_ffi.dart` | `dev_log` |
 | xmc_downloader | 动态库 `xmc_downloader` | `downloader.dart` | `frpc_manager` 等 5 个 |
-| xmc_file_ops | 动态库 `xmc_file_ops` | `file_ops_ffi.dart`、`jar_metadata_service.dart` | — |
+| xmc_file_ops | 动态库 `xmc_file_ops` | `jar_metadata_service.dart` | — |
 | xmc_http_client | 动态库 `xmc_http_client` | `http_ffi.dart` | `ai_assistant_service` 等 14 个 |
 | xmc_logger | 动态库 `xmc_logger` | `logger_ffi.dart` | `log_persistence`、`server_process` |
 | xmc_nbt | 动态库 `xmc_nbt` | `nbt_ffi.dart` | `nbt_service` |
@@ -287,9 +289,9 @@ flowchart TB
 | --- | --- |
 | 语言 | en / zh |
 | 模板 | `app_zh.arb` |
-| 文案 key 总数 | 1858 |
-| 代码引用到的 key | 1826 |
-| 暂未被引用 | 32（`dart tool/l10n_check.dart unused` 可列出） |
+| 文案 key 总数 | 1872 |
+| 代码引用到的 key | 1838 |
+| 暂未被引用 | 34（`dart tool/l10n_check.dart unused` 可列出） |
 | 一致性校验 | `dart tool/l10n_check.dart`（CI 步骤） |
 
 详见 [localization.md](localization.md)。

@@ -24,7 +24,7 @@
 | 1 | 实例生命周期 | `AppState` / `ServerProcessManager` / `instance_store.dart` | 创建、导入目录、删除、启动/停止/重启/强制终止 |
 | 2 | 实时控制台 | `instance_detail_screen.dart` + `server_process.dart` | stdout/stderr 实时流、stdin 命令、**ANSI 彩色渲染**（`ansi_color.dart`） |
 | 3 | 日志持久化 | `LogPersistence` + Rust `logger` crate | 每实例日志文件、tail 读取（供 AI 上下文） |
-| 4 | 配置编辑 | `ConfigService` / `ConfigEditorScreen` / `TextEditorDialog` | yml/yaml/properties/json/toml 解析与写回、语法高亮、**配置注解**（`data/config_descriptions.dart`） |
+| 4 | 配置编辑 | `ConfigService` / `ConfigEditorScreen` / `WorkspaceEditorScreen` | yml/yaml/properties/json/toml 解析与写回、语法高亮、**配置注解**（`data/config_descriptions.dart`） |
 | 5 | 插件/Mod 管理 | `PluginsTab` + `JarMetadataService` | 扫描 plugins/mods 目录，解析 jar 元数据（`plugin.yml` / `paper-plugin.yml` / `fabric.mod.json` / `mods.toml`，含图标、描述），卡片展示，配置目录跳转 |
 | 6 | 文件管理 | `FileManagerScreen` + Rust `file_ops` | 浏览/上传/下载/编辑/新建/移动/复制/重命名/压缩/解压 |
 | 7 | 回收站 | `TrashStore` + `TrashView` + Rust `file_ops` | 删除进回收站、恢复、永久删除、清空（每实例 `xmc_trash/`） |

@@ -1,5 +1,6 @@
 // 数据库 — 远程数据库连接管理页面
 // 提供 MySQL / MariaDB / PostgreSQL / Redis 连接的增删改查与连接测试
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -278,6 +279,15 @@ class _DatabaseScreenState extends State<DatabaseScreen> {
   }
 }
 
+/// 数据库主机是否为回环地址（localhost / 127.0.0.0/8 / ::1）。
+bool isLoopbackDbHost(String host) {
+  final h = host.trim().toLowerCase().replaceAll('[', '').replaceAll(']', '');
+  if (h.isEmpty) return true;
+  if (h == 'localhost') return true;
+  final addr = InternetAddress.tryParse(h);
+  return addr != null && addr.isLoopback;
+}
+
 /// 数据库连接卡片。
 ///
 /// 展示类型图标、名称、类型标签与连接信息，
@@ -388,6 +398,32 @@ class _ConnectionCard extends StatelessWidget {
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                        // M-5：旧连接或手动关闭 SSL 的非回环连接在列表上明确告警。
+                        if (!connection.useSsl &&
+                            !isLoopbackDbHost(connection.host)) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.warning_amber_rounded,
+                                size: 14,
+                                color: Colors.orangeAccent,
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  l.dbScreen_sslOffWarning,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.orangeAccent,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ],
@@ -518,9 +554,14 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
       _databaseController.text = existing.databaseName ?? '';
     } else {
       _type = DbType.mysql;
-      _useSsl = false;
+      // M-5：新连接默认开启 TLS（本地回环连接可在对话框中手动关闭）。
+      _useSsl = true;
     }
   }
+
+  /// 主机是否为回环地址（localhost / 127.0.0.0/8 / ::1）。
+  static bool _isLoopbackHost(String host) => isLoopbackDbHost(host);
+
 
   @override
   void dispose() {
@@ -654,6 +695,39 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
                 subtitle: Text(l.dbScreen_sslSubtitle),
                 value: _useSsl,
                 onChanged: (v) => setState(() => _useSsl = v),
+              ),
+              // M-5：远程地址关闭 SSL 时明确告警（本地回环豁免）。
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _hostController,
+                builder: (context, value, _) {
+                  final host = value.text.trim();
+                  if (_useSsl || host.isEmpty || _isLoopbackHost(host)) {
+                    return const SizedBox.shrink();
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.warning_amber_rounded,
+                          color: Colors.orangeAccent,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            l.dbScreen_sslOffWarning,
+                            style: const TextStyle(
+                              color: Colors.orangeAccent,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ],
           ),

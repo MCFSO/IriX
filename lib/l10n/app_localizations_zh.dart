@@ -2569,8 +2569,50 @@ class AppLocalizationsZh extends AppLocalizations {
   String get nbt_currentSnbt => '当前 SNBT';
 
   @override
-  String get nbt_rconPlaceholder =>
-      '连服务器（RCON）面板将在阶段 3 接入：\n在此输入 host/port/password 连接开启了 RCON 的服务器，\n并把当前编辑的 NBT 经 /give、/data merge 等命令下发。';
+  String get nbt_rconHost => '主机';
+
+  @override
+  String get nbt_rconPort => '端口';
+
+  @override
+  String get nbt_rconPassword => 'RCON 密码';
+
+  @override
+  String get nbt_rconConnect => '连接';
+
+  @override
+  String get nbt_rconDisconnect => '断开';
+
+  @override
+  String nbt_rconConnected(String host, int port) {
+    return '已连接 $host:$port';
+  }
+
+  @override
+  String get nbt_rconDisconnected => '未连接';
+
+  @override
+  String get nbt_rconCommandHint => '输入命令（如 /data merge …）';
+
+  @override
+  String get nbt_rconSend => '发送';
+
+  @override
+  String get nbt_rconEmpty => '暂无命令记录';
+
+  @override
+  String get nbt_rconNoResponse => '（无返回内容）';
+
+  @override
+  String get nbt_rconInvalidAddress => '主机或端口无效';
+
+  @override
+  String nbt_rconConnectFailed(String e) {
+    return '连接失败：$e';
+  }
+
+  @override
+  String get nbt_rconEmptyCommand => '请输入命令';
 
   @override
   String get nbt_itemId => '物品 ID';
@@ -4356,6 +4398,9 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get dbScreen_sslSubtitle =>
       '加密传输（MySQL/MariaDB/PostgreSQL/Redis，验证服务器证书）';
+
+  @override
+  String get dbScreen_sslOffWarning => '远程地址未启用 SSL：数据库密码与数据将以明文传输，存在被窃听风险。';
 
   @override
   String get nodes_title => '节点';

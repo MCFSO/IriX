@@ -33,6 +33,13 @@ pub struct JarMeta {
 
 /// 扫描单个 jar；任何失败都返回 `kind = unknown` 的空元数据。
 pub fn scan_one(path: &str) -> JarMeta {
+    // L-2：与 file_ops 其它入口一致，只接受绝对路径且不含 `..`。
+    if crate::validate_path(path).is_err() {
+        return JarMeta {
+            kind: "unknown".to_string(),
+            ..Default::default()
+        };
+    }
     match scan_inner(path) {
         Ok(meta) => meta,
         Err(_) => JarMeta {

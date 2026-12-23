@@ -46,6 +46,9 @@ thread_local! {
 /// 密钥文件所在目录（由 `init` 设置，通常来自 Dart 的 `AppPaths`）。
 static STORE_DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
 
+/// 敏感设置加密主密钥的读写锁（串行化首次创建，避免并发写坏密钥文件）。
+static SECRET_KEY_LOCK: Mutex<()> = Mutex::new(());
+
 /// 设备密钥文件内的版本号，便于后续升级格式。
 const KEY_FILE_VERSION: u32 = 1;
 
@@ -733,8 +736,141 @@ fn dispatch(op: &str, args: &Value) -> Result<Value, String> {
         "random_b64url" => op_random_b64url(args),
         "device_id" => op_device_id(args),
         "self_test" => op_self_test(args),
+        "secret_encrypt" => op_secret_encrypt(args),
+        "secret_decrypt" => op_secret_decrypt(args),
         other => Err(format!("未知操作: {other}")),
     }
+}
+
+// ---------------------------------------------------------------------------
+// 敏感设置加密（M-3）：AES-256-GCM，主密钥受 DPAPI / 0600 文件保护
+// ---------------------------------------------------------------------------
+//
+// 用于把 SQLite 中的 AI API Key、数据库密码、节点密钥、FRP token 等凭据
+// 加密后再落盘（Dart 侧 `SecretStorage` 加 `enc:v1:` 前缀区分）。
+// 每次调用显式传 `dir`（不依赖 `init` 的全局 STORE_DIR，测试/多目录更安全）。
+
+fn secret_key_file_name() -> &'static str {
+    if cfg!(windows) {
+        "secrets_key.dpapi"
+    } else {
+        "secrets_key.bin"
+    }
+}
+
+/// 解析加密主密钥所在目录：优先取 args.dir，其次回退到全局 STORE_DIR。
+fn secret_store_dir(args: &Value) -> Result<PathBuf, String> {
+    if let Some(dir) = arg_str(args, "dir").filter(|s| !s.trim().is_empty()) {
+        return Ok(PathBuf::from(dir));
+    }
+    store_dir()
+}
+
+/// 读取或创建 32 字节主密钥；Windows 下用 DPAPI 封装，其他平台 0600 文件。
+fn load_or_create_secret_key(dir: &PathBuf) -> Result<[u8; 32], String> {
+    let _guard = SECRET_KEY_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    fs::create_dir_all(dir).map_err(|e| format!("创建密钥目录失败（{}）: {e}", dir.display()))?;
+    let path = dir.join(secret_key_file_name());
+    match fs::read(&path) {
+        Ok(raw) => {
+            if raw.is_empty() {
+                return Err("敏感设置主密钥文件为空，无法解密已保存的凭据".to_string());
+            }
+            let plain = unprotect(&raw)?;
+            if plain.len() != 32 {
+                return Err("敏感设置主密钥长度异常（应为 32 字节）".to_string());
+            }
+            let mut key = [0u8; 32];
+            key.copy_from_slice(&plain);
+            Ok(key)
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            let rng = system_random()?;
+            let mut key = [0u8; 32];
+            rand::SecureRandom::fill(&rng, &mut key)
+                .map_err(|_| "生成敏感设置主密钥失败".to_string())?;
+            let sealed = protect(&key)?;
+            let tmp = dir.join(format!("{}.tmp", secret_key_file_name()));
+            {
+                let mut options = fs::OpenOptions::new();
+                options.write(true).create(true).truncate(true);
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::OpenOptionsExt;
+                    options.mode(0o600);
+                }
+                let mut file = options
+                    .open(&tmp)
+                    .map_err(|e| format!("写入敏感设置主密钥失败（{}）: {e}", tmp.display()))?;
+                file.write_all(&sealed)
+                    .map_err(|e| format!("写入敏感设置主密钥失败（{}）: {e}", tmp.display()))?;
+                file.flush()
+                    .map_err(|e| format!("刷新敏感设置主密钥失败（{}）: {e}", tmp.display()))?;
+            }
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600));
+            }
+            fs::rename(&tmp, &path)
+                .map_err(|e| format!("保存敏感设置主密钥失败（{}）: {e}", path.display()))?;
+            Ok(key)
+        }
+        Err(e) => Err(format!("读取敏感设置主密钥失败（{}）: {e}", path.display())),
+    }
+}
+
+fn op_secret_encrypt(args: &Value) -> Result<Value, String> {
+    use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM, NONCE_LEN};
+    let dir = secret_store_dir(args)?;
+    let plaintext = arg_bytes(args, "plain", "plain_b64url")?;
+    let key_bytes = load_or_create_secret_key(&dir)?;
+    let key = LessSafeKey::new(
+        UnboundKey::new(&AES_256_GCM, &key_bytes)
+            .map_err(|_| "初始化 AES-256-GCM 失败".to_string())?,
+    );
+    let rng = system_random()?;
+    let mut nonce_bytes = [0u8; NONCE_LEN];
+    rand::SecureRandom::fill(&rng, &mut nonce_bytes)
+        .map_err(|_| "生成加密 nonce 失败".to_string())?;
+    let mut in_out = plaintext;
+    key.seal_in_place_append_tag(
+        Nonce::assume_unique_for_key(nonce_bytes),
+        Aad::empty(),
+        &mut in_out,
+    )
+    .map_err(|_| "加密失败".to_string())?;
+    let mut sealed = Vec::with_capacity(NONCE_LEN + in_out.len());
+    sealed.extend_from_slice(&nonce_bytes);
+    sealed.extend_from_slice(&in_out);
+    Ok(json!({ "sealed_b64url": b64u_encode(&sealed) }))
+}
+
+fn op_secret_decrypt(args: &Value) -> Result<Value, String> {
+    use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM, NONCE_LEN};
+    let dir = secret_store_dir(args)?;
+    let sealed = arg_bytes(args, "sealed", "sealed_b64url")?;
+    if sealed.len() < NONCE_LEN + 16 {
+        return Err("密文长度不足，数据可能已损坏".to_string());
+    }
+    let key_bytes = load_or_create_secret_key(&dir)?;
+    let key = LessSafeKey::new(
+        UnboundKey::new(&AES_256_GCM, &key_bytes)
+            .map_err(|_| "初始化 AES-256-GCM 失败".to_string())?,
+    );
+    let mut nonce_bytes = [0u8; NONCE_LEN];
+    nonce_bytes.copy_from_slice(&sealed[..NONCE_LEN]);
+    let mut in_out = sealed[NONCE_LEN..].to_vec();
+    let plain = key
+        .open_in_place(
+            Nonce::assume_unique_for_key(nonce_bytes),
+            Aad::empty(),
+            &mut in_out,
+        )
+        .map_err(|_| "解密失败（密钥不匹配或密文被篡改）".to_string())?;
+    Ok(json!({ "plain_b64url": b64u_encode(plain) }))
 }
 
 // ---------------------------------------------------------------------------
@@ -987,6 +1123,60 @@ mod tests {
     fn self_test_passes() {
         let report = op_self_test(&json!({})).unwrap();
         assert_eq!(report["ok"], json!(true), "{report}");
+    }
+
+    #[test]
+    fn secret_encrypt_roundtrip_and_tamper_detection() {
+        let dir = temp_dir("secrets");
+        let dir_str = dir.to_string_lossy().to_string();
+        let args = json!({ "dir": dir_str, "plain": "sk-test-token-123456" });
+        let sealed = op_secret_encrypt(&args).unwrap()["sealed_b64url"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        assert!(sealed.len() > 16);
+        let plain = op_secret_decrypt(&json!({
+            "dir": dir_str,
+            "sealed_b64url": sealed,
+        }))
+        .unwrap();
+        assert_eq!(
+            b64u_decode(plain["plain_b64url"].as_str().unwrap()).unwrap(),
+            b"sk-test-token-123456"
+        );
+
+        // 同一明文两次加密 nonce 不同，且都能解开。
+        let sealed2 = op_secret_encrypt(&args).unwrap()["sealed_b64url"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        assert_ne!(sealed, sealed2);
+        assert!(op_secret_decrypt(&json!({
+            "dir": dir_str,
+            "sealed_b64url": sealed2,
+        }))
+        .is_ok());
+
+        // 篡改密文必须被 GCM tag 拒绝。
+        let mut raw = b64u_decode(&sealed).unwrap();
+        let last = raw.len() - 1;
+        raw[last] ^= 0x01;
+        assert!(op_secret_decrypt(&json!({
+            "dir": dir_str,
+            "sealed_b64url": b64u_encode(&raw),
+        }))
+        .is_err());
+
+        // 更换目录（生成新主密钥）后旧密文无法解开。
+        let other = temp_dir("secrets_other");
+        assert!(op_secret_decrypt(&json!({
+            "dir": other.to_string_lossy(),
+            "sealed_b64url": sealed,
+        }))
+        .is_err());
+
+        let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_dir_all(&other);
     }
 
     #[test]

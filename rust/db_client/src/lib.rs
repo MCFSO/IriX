@@ -54,8 +54,27 @@ struct ConnInfo {
     #[serde(default)]
     database: Option<String>,
     /// 是否使用 TLS 加密连接（MySQL/PG/Redis 均支持，rustls，无 OpenSSL）。
+    ///
+    /// M-5：缺省时按 host 判定——回环地址（localhost / 127.0.0.0/8 / ::1）
+    /// 豁免，其它远程主机默认启用 TLS；调用方仍可显式传 `false` 关闭。
     #[serde(default)]
-    ssl: bool,
+    ssl: Option<bool>,
+}
+
+/// 判定主机名是否为回环地址（用于 M-5 的明文连接豁免）。
+fn is_loopback_host(host: &str) -> bool {
+    let trimmed = host.trim();
+    let unbracketed = trimmed
+        .strip_prefix('[')
+        .and_then(|s| s.strip_suffix(']'))
+        .unwrap_or(trimmed);
+    if unbracketed.eq_ignore_ascii_case("localhost") {
+        return true;
+    }
+    unbracketed
+        .parse::<std::net::IpAddr>()
+        .map(|ip| ip.is_loopback())
+        .unwrap_or(false)
 }
 
 #[allow(dead_code)]
@@ -71,6 +90,10 @@ impl ConnInfo {
     }
     fn user_or(&self, default: &str) -> String {
         self.username.clone().filter(|s| !s.is_empty()).unwrap_or_else(|| default.to_string())
+    }
+    /// 生效的 TLS 开关（显式值优先，未提供时非回环地址默认启用）。
+    fn use_tls(&self) -> bool {
+        self.ssl.unwrap_or_else(|| !is_loopback_host(&self.host))
     }
 }
 
@@ -225,7 +248,7 @@ fn mysql_opts(conn: &ConnInfo, db_override: Option<&str>) -> mysql::Opts {
         .tcp_connect_timeout(Some(CONN_TIMEOUT))
         .read_timeout(Some(IO_TIMEOUT))
         .write_timeout(Some(IO_TIMEOUT));
-    if conn.ssl {
+    if conn.use_tls() {
         // rustls 后端 + webpki-roots（Mozilla）校验证书，无 OpenSSL。
         builder = builder.ssl_opts(Some(mysql::SslOpts::default()));
     }
@@ -348,7 +371,7 @@ fn pg_config(conn: &ConnInfo, db_override: Option<&str>) -> postgres::Config {
 
 fn pg_connect(conn: &ConnInfo, db_override: Option<&str>) -> Result<postgres::Client, String> {
     let cfg = pg_config(conn, db_override);
-    if conn.ssl {
+    if conn.use_tls() {
         // rustls 连接器，webpki-roots（Mozilla）校验证书，无 OpenSSL。
         let tls = rustls_tokio_postgres::MakeRustlsConnect::new(
             rustls_tokio_postgres::config_webpki_roots(),
@@ -416,9 +439,10 @@ fn pg_rows_to_json(rows: &[postgres::Row]) -> Result<Json, String> {
 // ======================== Redis ========================
 
 fn redis_connect(conn: &ConnInfo) -> Result<redis::Connection, String> {
-    let scheme = if conn.ssl { "rediss" } else { "redis" };
+    let use_tls = conn.use_tls();
+    let scheme = if use_tls { "rediss" } else { "redis" };
     let url = format!("{scheme}://{}:{}", conn.host, conn.port);
-    let client = if conn.ssl {
+    let client = if use_tls {
         // rustls + 本地信任库验证证书，无 OpenSSL。
         redis::Client::build_with_tls(
             url.as_str(),
@@ -1105,4 +1129,33 @@ pub extern "C" fn get_last_error() -> *mut libc::c_char {
             .unwrap_or_else(|| CString::new("未知错误").unwrap());
         cstr.into_raw()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn use_tls_for(host: &str, ssl: Option<bool>) -> bool {
+        let conn: ConnInfo = serde_json::from_value(serde_json::json!({
+            "type": "mysql",
+            "host": host,
+            "port": 3306,
+            "ssl": ssl,
+        }))
+        .unwrap();
+        conn.use_tls()
+    }
+
+    #[test]
+    fn tls_defaults_on_for_remote_and_off_for_loopback() {
+        assert!(!use_tls_for("127.0.0.1", None));
+        assert!(!use_tls_for("localhost", None));
+        assert!(!use_tls_for("::1", None));
+        assert!(!use_tls_for("[::1]", None));
+        assert!(use_tls_for("db.example.com", None));
+        assert!(use_tls_for("10.0.0.5", None));
+        // 显式值优先。
+        assert!(!use_tls_for("db.example.com", Some(false)));
+        assert!(use_tls_for("127.0.0.1", Some(true)));
+    }
 }

@@ -81,7 +81,7 @@ class DbClientFfi {
     String? username,
     String? password,
     String? database,
-    bool useSsl = false,
+    bool useSsl = true,
     required String op,
     Map<String, dynamic> args = const {},
     Duration timeout = const Duration(seconds: 120),

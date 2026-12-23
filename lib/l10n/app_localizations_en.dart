@@ -2664,8 +2664,50 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nbt_currentSnbt => 'Current SNBT';
 
   @override
-  String get nbt_rconPlaceholder =>
-      'The Connect-to-Server (RCON) panel will be added in Phase 3:\nEnter host/port/password to connect to a server with RCON enabled,\nand send the currently edited NBT via commands like /give, /data merge.';
+  String get nbt_rconHost => 'Host';
+
+  @override
+  String get nbt_rconPort => 'Port';
+
+  @override
+  String get nbt_rconPassword => 'RCON password';
+
+  @override
+  String get nbt_rconConnect => 'Connect';
+
+  @override
+  String get nbt_rconDisconnect => 'Disconnect';
+
+  @override
+  String nbt_rconConnected(String host, int port) {
+    return 'Connected to $host:$port';
+  }
+
+  @override
+  String get nbt_rconDisconnected => 'Not connected';
+
+  @override
+  String get nbt_rconCommandHint => 'Enter a command (e.g. /data merge …)';
+
+  @override
+  String get nbt_rconSend => 'Send';
+
+  @override
+  String get nbt_rconEmpty => 'No commands yet';
+
+  @override
+  String get nbt_rconNoResponse => '(no response)';
+
+  @override
+  String get nbt_rconInvalidAddress => 'Invalid host or port';
+
+  @override
+  String nbt_rconConnectFailed(String e) {
+    return 'Connection failed: $e';
+  }
+
+  @override
+  String get nbt_rconEmptyCommand => 'Please enter a command';
 
   @override
   String get nbt_itemId => 'Item ID';
@@ -4518,6 +4560,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get dbScreen_sslSubtitle =>
       'Encrypted transfer (MySQL/MariaDB/PostgreSQL/Redis, verifies server certificate)';
+
+  @override
+  String get dbScreen_sslOffWarning =>
+      'SSL is disabled for a remote host: database credentials and data will be sent in cleartext.';
 
   @override
   String get nodes_title => 'Nodes';

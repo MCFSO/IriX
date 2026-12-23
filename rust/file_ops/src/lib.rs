@@ -39,6 +39,63 @@ fn ffi_guard(f: impl FnOnce() -> libc::c_int) -> libc::c_int {
     })
 }
 
+/// 返回字符串指针的 FFI 入口用守卫：panic 时返回空指针（同时记录错误）。
+fn ffi_guard_ptr(f: impl FnOnce() -> *mut libc::c_char) -> *mut libc::c_char {
+    catch_unwind(AssertUnwindSafe(f)).unwrap_or_else(|_| {
+        set_last_error("Rust 侧 panic，已捕获（L-6）");
+        std::ptr::null_mut()
+    })
+}
+
+/// 无返回值 FFI 入口的 panic 守卫。
+fn ffi_guard_void(f: impl FnOnce()) {
+    let _ = catch_unwind(AssertUnwindSafe(f));
+}
+
+/// L-2：路径参数词法校验——必须为非空绝对路径，且不含 `..` 组件。
+///
+/// FFI 本身没有「实例根目录」上下文；这里先拒绝相对路径与父目录穿越，
+/// 需要根目录上下文的入口（回收站相关）另行调用 [validate_under_root]。
+fn validate_path(path: &str) -> Result<(), String> {
+    if path.trim().is_empty() {
+        return Err("路径为空".to_string());
+    }
+    let p = Path::new(path);
+    if !p.is_absolute() {
+        return Err(format!("路径必须为绝对路径: {path}"));
+    }
+    if p.components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err(format!("路径不得包含 `..` 组件: {path}"));
+    }
+    Ok(())
+}
+
+/// L-2：校验 [path] 位于 [root] 之下（规范化后前缀匹配，拒绝符号链接逃逸）。
+fn validate_under_root(root: &str, path: &str) -> Result<(), String> {
+    validate_path(root)?;
+    validate_path(path)?;
+    let root_norm = Path::new(root)
+        .canonicalize()
+        .unwrap_or_else(|_| Path::new(root).to_path_buf());
+    let path_norm = Path::new(path)
+        .canonicalize()
+        .unwrap_or_else(|_| Path::new(path).to_path_buf());
+    if !path_norm.starts_with(&root_norm) {
+        return Err(format!("路径越出根目录，已拒绝: {path}"));
+    }
+    Ok(())
+}
+
+/// 回收站条目 id 会拼进文件名，拒绝路径分隔符与 `..`。
+fn validate_entry_id(id: &str) -> Result<(), String> {
+    if id.is_empty() || id.contains('/') || id.contains('\\') || id.contains("..") {
+        return Err(format!("回收站条目 id 非法: {id}"));
+    }
+    Ok(())
+}
+
 #[no_mangle]
 pub extern "C" fn get_last_error() -> *mut libc::c_char {
     LAST_ERROR.with(|cell| {
@@ -72,6 +129,10 @@ struct DirEntry {
 
 #[no_mangle]
 pub extern "C" fn scan_dir(path: *const libc::c_char) -> *mut libc::c_char {
+    ffi_guard_ptr(|| scan_dir_impl(path))
+}
+
+fn scan_dir_impl(path: *const libc::c_char) -> *mut libc::c_char {
     if path.is_null() {
         set_last_error("路径为空指针");
         return std::ptr::null_mut();
@@ -83,6 +144,10 @@ pub extern "C" fn scan_dir(path: *const libc::c_char) -> *mut libc::c_char {
             return std::ptr::null_mut();
         }
     };
+    if let Err(e) = validate_path(path_str) {
+        set_last_error(e);
+        return std::ptr::null_mut();
+    }
 
     let entries: Vec<DirEntry> = WalkDir::new(path_str)
         .into_iter()
@@ -139,6 +204,10 @@ struct FileInfo {
 
 #[no_mangle]
 pub extern "C" fn get_file_info(path: *const libc::c_char) -> *mut libc::c_char {
+    ffi_guard_ptr(|| get_file_info_impl(path))
+}
+
+fn get_file_info_impl(path: *const libc::c_char) -> *mut libc::c_char {
     if path.is_null() {
         set_last_error("路径为空指针");
         return std::ptr::null_mut();
@@ -150,6 +219,10 @@ pub extern "C" fn get_file_info(path: *const libc::c_char) -> *mut libc::c_char 
             return std::ptr::null_mut();
         }
     };
+    if let Err(e) = validate_path(path_str) {
+        set_last_error(e);
+        return std::ptr::null_mut();
+    }
 
     let p = Path::new(path_str);
     let meta = match fs::symlink_metadata(p) {
@@ -207,6 +280,10 @@ static CLIPBOARD: Mutex<Option<ClipboardEntry>> = Mutex::new(None);
 
 #[no_mangle]
 pub extern "C" fn clipboard_set(path: *const libc::c_char, is_cut: libc::c_int) -> libc::c_int {
+    ffi_guard(|| clipboard_set_impl(path, is_cut))
+}
+
+fn clipboard_set_impl(path: *const libc::c_char, is_cut: libc::c_int) -> libc::c_int {
     if path.is_null() {
         set_last_error("路径为空指针");
         return 1;
@@ -218,6 +295,10 @@ pub extern "C" fn clipboard_set(path: *const libc::c_char, is_cut: libc::c_int) 
             return 1;
         }
     };
+    if let Err(e) = validate_path(&path_str) {
+        set_last_error(e);
+        return 1;
+    }
 
     let is_cut_bool = is_cut != 0;
     match CLIPBOARD.lock() {
@@ -237,6 +318,10 @@ pub extern "C" fn clipboard_set(path: *const libc::c_char, is_cut: libc::c_int) 
 
 #[no_mangle]
 pub extern "C" fn clipboard_get() -> *mut libc::c_char {
+    ffi_guard_ptr(clipboard_get_impl)
+}
+
+fn clipboard_get_impl() -> *mut libc::c_char {
     match CLIPBOARD.lock() {
         Ok(clip) => match clip.as_ref() {
             Some(entry) => {
@@ -274,14 +359,18 @@ pub extern "C" fn clipboard_get() -> *mut libc::c_char {
 
 #[no_mangle]
 pub extern "C" fn clipboard_clear() {
-    if let Ok(mut clip) = CLIPBOARD.lock() {
-        *clip = None;
-    }
+    ffi_guard_void(|| {
+        if let Ok(mut clip) = CLIPBOARD.lock() {
+            *clip = None;
+        }
+    });
 }
 
 #[no_mangle]
 pub extern "C" fn cancel_file_op() {
-    FILE_OP_CANCELLED.store(true, Ordering::SeqCst);
+    ffi_guard_void(|| {
+        FILE_OP_CANCELLED.store(true, Ordering::SeqCst);
+    });
 }
 
 type ProgressCallback = extern "C" fn(current: u64, total: u64);
@@ -337,6 +426,14 @@ pub extern "C" fn copy_file(
     dst: *const libc::c_char,
     progress_cb: Option<ProgressCallback>,
 ) -> libc::c_int {
+    ffi_guard(|| copy_file_impl(src, dst, progress_cb))
+}
+
+fn copy_file_impl(
+    src: *const libc::c_char,
+    dst: *const libc::c_char,
+    progress_cb: Option<ProgressCallback>,
+) -> libc::c_int {
     if src.is_null() || dst.is_null() {
         set_last_error("路径为空指针");
         return 1;
@@ -355,6 +452,10 @@ pub extern "C" fn copy_file(
             return 1;
         }
     };
+    if let Err(e) = validate_path(src_str).and_then(|_| validate_path(dst_str)) {
+        set_last_error(e);
+        return 1;
+    }
 
     FILE_OP_CANCELLED.store(false, Ordering::SeqCst);
 
@@ -387,6 +488,14 @@ pub extern "C" fn move_file(
     dst: *const libc::c_char,
     progress_cb: Option<ProgressCallback>,
 ) -> libc::c_int {
+    ffi_guard(|| move_file_impl(src, dst, progress_cb))
+}
+
+fn move_file_impl(
+    src: *const libc::c_char,
+    dst: *const libc::c_char,
+    progress_cb: Option<ProgressCallback>,
+) -> libc::c_int {
     if src.is_null() || dst.is_null() {
         set_last_error("路径为空指针");
         return 1;
@@ -405,6 +514,10 @@ pub extern "C" fn move_file(
             return 1;
         }
     };
+    if let Err(e) = validate_path(src_str).and_then(|_| validate_path(dst_str)) {
+        set_last_error(e);
+        return 1;
+    }
 
     FILE_OP_CANCELLED.store(false, Ordering::SeqCst);
 
@@ -475,6 +588,10 @@ pub extern "C" fn delete_to_trash(
             return 2;
         }
     };
+    if let Err(e) = validate_under_root(root_str, file_str) {
+        set_last_error(e);
+        return 2;
+    }
 
     let trash_dir = Path::new(root_str).join("xmc_trash");
     if let Err(e) = fs::create_dir_all(&trash_dir) {
@@ -551,6 +668,10 @@ pub extern "C" fn delete_permanently(path: *const libc::c_char) -> libc::c_int {
             return 2;
         }
     };
+    if let Err(e) = validate_path(path_str) {
+        set_last_error(e);
+        return 1;
+    }
 
     let p = Path::new(path_str);
     let result = if p.is_dir() {
@@ -571,6 +692,10 @@ pub extern "C" fn delete_permanently(path: *const libc::c_char) -> libc::c_int {
 
 #[no_mangle]
 pub extern "C" fn create_directory(path: *const libc::c_char) -> libc::c_int {
+    ffi_guard(|| create_directory_impl(path))
+}
+
+fn create_directory_impl(path: *const libc::c_char) -> libc::c_int {
     if path.is_null() {
         set_last_error("路径为空指针");
         return 2;
@@ -582,6 +707,10 @@ pub extern "C" fn create_directory(path: *const libc::c_char) -> libc::c_int {
             return 2;
         }
     };
+    if let Err(e) = validate_path(path_str) {
+        set_last_error(e);
+        return 1;
+    }
 
     match fs::create_dir_all(path_str) {
         Ok(()) => 0,
@@ -594,6 +723,13 @@ pub extern "C" fn create_directory(path: *const libc::c_char) -> libc::c_int {
 
 #[no_mangle]
 pub extern "C" fn rename_entry(
+    old_path: *const libc::c_char,
+    new_path: *const libc::c_char,
+) -> libc::c_int {
+    ffi_guard(|| rename_entry_impl(old_path, new_path))
+}
+
+fn rename_entry_impl(
     old_path: *const libc::c_char,
     new_path: *const libc::c_char,
 ) -> libc::c_int {
@@ -615,6 +751,10 @@ pub extern "C" fn rename_entry(
             return 2;
         }
     };
+    if let Err(e) = validate_path(old_str).and_then(|_| validate_path(new_str)) {
+        set_last_error(e);
+        return 1;
+    }
 
     match fs::rename(old_str, new_str) {
         Ok(()) => 0,
@@ -627,6 +767,10 @@ pub extern "C" fn rename_entry(
 
 #[no_mangle]
 pub extern "C" fn list_trash(root_path: *const libc::c_char) -> *mut libc::c_char {
+    ffi_guard_ptr(|| list_trash_impl(root_path))
+}
+
+fn list_trash_impl(root_path: *const libc::c_char) -> *mut libc::c_char {
     if root_path.is_null() {
         set_last_error("路径为空指针");
         return std::ptr::null_mut();
@@ -638,6 +782,10 @@ pub extern "C" fn list_trash(root_path: *const libc::c_char) -> *mut libc::c_cha
             return std::ptr::null_mut();
         }
     };
+    if let Err(e) = validate_path(root_str) {
+        set_last_error(e);
+        return std::ptr::null_mut();
+    }
 
     let meta_path = Path::new(root_str).join("xmc_trash").join("trash_meta.json");
     let content = match fs::read_to_string(&meta_path) {
@@ -691,6 +839,10 @@ pub extern "C" fn restore_from_trash(
             return 1;
         }
     };
+    if let Err(e) = validate_path(root_str).and_then(|_| validate_entry_id(id_str)) {
+        set_last_error(e);
+        return 1;
+    }
 
     let trash_dir = Path::new(root_str).join("xmc_trash");
     let meta_path = trash_dir.join("trash_meta.json");
@@ -790,6 +942,10 @@ pub extern "C" fn restore_from_trash(
 
 #[no_mangle]
 pub extern "C" fn purge_trash(root_path: *const libc::c_char) -> libc::c_int {
+    ffi_guard(|| purge_trash_impl(root_path))
+}
+
+fn purge_trash_impl(root_path: *const libc::c_char) -> libc::c_int {
     if root_path.is_null() {
         set_last_error("路径为空指针");
         return 1;
@@ -801,6 +957,10 @@ pub extern "C" fn purge_trash(root_path: *const libc::c_char) -> libc::c_int {
             return 1;
         }
     };
+    if let Err(e) = validate_path(root_str) {
+        set_last_error(e);
+        return 1;
+    }
 
     let trash_dir = Path::new(root_str).join("xmc_trash");
     if !trash_dir.exists() {
@@ -839,6 +999,10 @@ pub extern "C" fn purge_trash_entry(
             return 1;
         }
     };
+    if let Err(e) = validate_path(root_str).and_then(|_| validate_entry_id(id_str)) {
+        set_last_error(e);
+        return 1;
+    }
 
     let trash_dir = Path::new(root_str).join("xmc_trash");
     let meta_path = trash_dir.join("trash_meta.json");
@@ -909,6 +1073,10 @@ pub extern "C" fn purge_trash_entry(
 
 #[no_mangle]
 pub extern "C" fn auto_clean_trash(root_path: *const libc::c_char) -> libc::c_int {
+    ffi_guard(|| auto_clean_trash_impl(root_path))
+}
+
+fn auto_clean_trash_impl(root_path: *const libc::c_char) -> libc::c_int {
     if root_path.is_null() {
         set_last_error("路径为空指针");
         return -1;
@@ -920,6 +1088,10 @@ pub extern "C" fn auto_clean_trash(root_path: *const libc::c_char) -> libc::c_in
             return -1;
         }
     };
+    if let Err(e) = validate_path(root_str) {
+        set_last_error(e);
+        return -1;
+    }
 
     let trash_dir = Path::new(root_str).join("xmc_trash");
     let meta_path = trash_dir.join("trash_meta.json");
@@ -950,6 +1122,14 @@ pub extern "C" fn auto_clean_trash(root_path: *const libc::c_char) -> libc::c_in
         };
 
         if should_purge {
+            // L-3：元数据不可信，拒绝含路径分隔符/`..` 的 id 或 file_name。
+            if validate_entry_id(id).is_err()
+                || file_name.contains('/')
+                || file_name.contains('\\')
+                || file_name.contains("..")
+            {
+                return true;
+            }
             let trash_file_path = trash_dir.join(format!("{}_{}", id, file_name));
             if trash_file_path.exists() {
                 let _ = if trash_file_path.is_dir() {

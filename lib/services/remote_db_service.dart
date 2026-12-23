@@ -71,7 +71,7 @@ class DbConnectionInfo {
     this.username,
     this.password,
     this.databaseName,
-    this.useSsl = false,
+    this.useSsl = true,
     required this.createdAt,
   });
 
